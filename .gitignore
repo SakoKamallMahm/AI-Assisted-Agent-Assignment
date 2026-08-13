@@ -1,0 +1,6 @@
+__pycache__
+venv
+TempVoice
+.hintrc
+.env
+temp_VoiceTest.wav
