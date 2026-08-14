@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from models import Agent
+from models import AgentRead, AgentCreate
 from repositry import agents
 
 router = APIRouter(
@@ -8,8 +8,8 @@ router = APIRouter(
 )
 
 # Manually create agents through docs
-@router.post("/", tags=['Agents'])
-def create_agent(agent: Agent):
+@router.post("/", tags=['Agents'], response_model=AgentRead)
+def create_agent(agent: AgentCreate):
     return agents.create(agent)
 
 # Retrieve all agents

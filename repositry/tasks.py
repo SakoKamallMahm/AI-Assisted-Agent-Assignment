@@ -1,13 +1,14 @@
-from models import Task
+from models import Task, TaskCreate
 from sqlmodel import Session, select
 from database import engine
 
-def create(task: Task):
+def create(task: TaskCreate):
+    db_task = Task(**task.model_dump())
     with Session(engine) as session:
-        session.add(task)
+        session.add(db_task)
         session.commit()
-        session.refresh(task)
-        return task
+        session.refresh(db_task)
+        return db_task
     
 def get_all():
     with Session(engine) as session:

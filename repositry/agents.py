@@ -1,13 +1,14 @@
-from models import Agent
+from models import Agent, AgentCreate
 from sqlmodel import Session, select
 from database import engine
 
-def create(agent: Agent):
+def create(agent: AgentCreate):
+    db_agent = Agent(**agent.model_dump())  # convert DTO → real DB model
     with Session(engine) as session:
-        session.add(agent)
+        session.add(db_agent)
         session.commit()
-        session.refresh(agent)
-        return agent
+        session.refresh(db_agent)
+        return db_agent
 
 def get_all():
     with Session(engine) as session:

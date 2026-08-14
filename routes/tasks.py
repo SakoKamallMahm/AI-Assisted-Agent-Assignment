@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from models import Task
+from models import TaskCreate, TaskRead
 from repositry import tasks
 
 router = APIRouter(
@@ -8,8 +8,8 @@ router = APIRouter(
 )
 
 # Manually create tasks through docs
-@router.post("/", tags=['Tasks'])
-def create_task(task: Task):
+@router.post("/", tags=['Tasks'], response_model=TaskRead)
+def create_task(task: TaskCreate):
     return tasks.create(task)
 
 # Retrieve all tasks
