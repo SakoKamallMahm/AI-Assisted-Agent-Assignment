@@ -5,13 +5,15 @@ import shutil, os, logging
 from database import engine
 from models import Agent, Task
 from repositry import extraction
+from repositry.work import sales_agent, inventory_agent, support_agent, finance_agent, marketing_agent
+import asyncio
 
 TEMP_VOICE_DIR = "TempVoice"
 
 logger = logging.getLogger(__name__)
 whisper_model = WhisperModel("base", device="cpu")
 
-def voice_command(file: UploadFile):
+async def voice_command(file: UploadFile):
     # 1. Ensure the folder exists
     try:
         os.makedirs(TEMP_VOICE_DIR, exist_ok=True)
@@ -42,7 +44,7 @@ def voice_command(file: UploadFile):
 
         # 4. Extract intent
         try:
-            intent = extraction.extract_intent(transcript)
+            intent = await extraction.extract_intent(transcript)
         except Exception as e:
             logger.error(f"Intent extraction failed: {e}")
             raise HTTPException(status_code=502, detail="Could not understand the command")
@@ -52,9 +54,35 @@ def voice_command(file: UploadFile):
             with Session(engine) as session:
                 agent = session.exec(select(Agent).where(Agent.role == intent["agent_role"])).first()
                 task = Task(description=intent["description"], agent_id=agent.id if agent else None)
+                if agent:
+                    agent.status = "busy"
+                    task.status = "in_progress"
+                    session.add(agent)
                 session.add(task)
                 session.commit()
+                if agent:
+                    session.refresh(agent)
                 session.refresh(task)
+                if agent:
+                    agent_id = agent.id
+                    task_id = task.id
+                    if agent_id is None or task_id is None:
+                        logger.warning("Agent or task id missing; skipping worker dispatch")
+                    else:
+                        role = agent.role.strip().lower()
+
+                        if role == "inventory":
+                            asyncio.create_task(inventory_agent(task.description, agent_id, task_id))
+                        elif role == "sales":
+                            asyncio.create_task(sales_agent(task.description, agent_id, task_id))
+                        elif role =="support":
+                            asyncio.create_task(support_agent(task.description, agent_id, task_id))
+                        elif role == "finance":
+                            asyncio.create_task(finance_agent(task.description, agent_id, task_id))
+                        elif role == "marketing":
+                            asyncio.create_task(marketing_agent(task.description, agent_id, task_id))
+                        else:
+                            logger.info(f"No worker configured for agent role: {agent.role}")
                 return {"transcript": transcript, "intent": intent, "task_created": task}
         except Exception as e:
             logger.error(f"Database error creating task: {e}")

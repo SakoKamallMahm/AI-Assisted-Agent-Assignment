@@ -6,7 +6,7 @@ from groq import Groq
 load_dotenv()
 groq_client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
-def extract_intent(transcript: str) -> dict:
+async def extract_intent(transcript: str) -> dict:
     prompt = f"""Extract a task from this voice command. Respond ONLY with valid JSON, no other text:
 {{"agent_role": "inventory", "description": "short task description"}}
 

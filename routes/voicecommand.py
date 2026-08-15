@@ -6,5 +6,5 @@ router = APIRouter(
 )
 
 @router.post('/', tags=["Voice Command"])
-def voice_command(file: UploadFile):
-    return voicecommand.voice_command(file)
+async def voice_command(file: UploadFile):
+    return await voicecommand.voice_command(file)

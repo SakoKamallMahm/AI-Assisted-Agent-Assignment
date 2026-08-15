@@ -1,3 +1,7 @@
+from pathlib import Path
+
 from sqlmodel import create_engine
 
-engine = create_engine("sqlite:///database/data.db")
+DATABASE_PATH = Path(__file__).resolve().parent / "database" / "data.db"
+
+engine = create_engine(f"sqlite:///{DATABASE_PATH.as_posix()}")

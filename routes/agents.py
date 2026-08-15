@@ -18,6 +18,6 @@ def get_all_agents():
     return agents.get_all()
     
 # Retrieve agent by ID
-@router.get("/", tags=['Agents'])
+@router.get("/{id}", tags=['Agents'])
 def get_agent_by_id(id: int):
     return agents.get_by_id(id)

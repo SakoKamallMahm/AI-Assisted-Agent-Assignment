@@ -18,6 +18,6 @@ def get_all_tasks():
     return tasks.get_all()
     
 # Retrieve task by ID
-@router.get("/", tags=['Tasks'])
+@router.get("/{id}", tags=['Tasks'])
 def get_task_by_id(id:int):
     return tasks.get_by_id(id)
