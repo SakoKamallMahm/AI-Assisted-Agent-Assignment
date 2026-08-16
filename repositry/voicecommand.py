@@ -45,6 +45,12 @@ async def voice_command(file: UploadFile):
         # 4. Extract intent
         try:
             intent = await extraction.extract_intent(transcript)
+        except extraction.IntentServiceUnavailableError as e:
+            logger.error(f"Intent service unavailable: {e}")
+            raise HTTPException(status_code=503, detail="Intent service is temporarily unavailable")
+        except extraction.MalformedIntentError as e:
+            logger.error(f"Intent extraction returned invalid data: {e}")
+            raise HTTPException(status_code=502, detail="Intent service returned invalid data")
         except Exception as e:
             logger.error(f"Intent extraction failed: {e}")
             raise HTTPException(status_code=502, detail="Could not understand the command")
