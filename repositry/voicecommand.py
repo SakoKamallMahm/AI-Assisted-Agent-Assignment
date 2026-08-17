@@ -10,6 +10,16 @@ import asyncio
 
 TEMP_VOICE_DIR = "TempVoice"
 
+# NOTE: We assigned the functions to "inventory" using dictionaries which helps clean the code better
+
+AGENT_WORKERS = {
+    "inventory": inventory_agent,
+    "sales": sales_agent,
+    "support": support_agent,
+    "finance": finance_agent,
+    "marketing": marketing_agent,
+}
+
 logger = logging.getLogger(__name__)
 whisper_model = WhisperModel("base", device="cpu")
 
@@ -76,17 +86,9 @@ async def voice_command(file: UploadFile):
                         logger.warning("Agent or task id missing; skipping worker dispatch")
                     else:
                         role = agent.role.strip().lower()
-
-                        if role == "inventory":
-                            asyncio.create_task(inventory_agent(task.description, agent_id, task_id))
-                        elif role == "sales":
-                            asyncio.create_task(sales_agent(task.description, agent_id, task_id))
-                        elif role =="support":
-                            asyncio.create_task(support_agent(task.description, agent_id, task_id))
-                        elif role == "finance":
-                            asyncio.create_task(finance_agent(task.description, agent_id, task_id))
-                        elif role == "marketing":
-                            asyncio.create_task(marketing_agent(task.description, agent_id, task_id))
+                        worker = AGENT_WORKERS.get(role)
+                        if worker:
+                            asyncio.create_task(worker(task.description, agent_id, task_id))
                         else:
                             logger.info(f"No worker configured for agent role: {agent.role}")
                 return {"transcript": transcript, "intent": intent, "task_created": task}

@@ -26,7 +26,7 @@ Voice command: "{transcript}"
 
     try:
         response = groq_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="groq/compound",
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"},  # forces valid JSON back
         )
