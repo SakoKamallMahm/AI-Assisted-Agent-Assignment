@@ -1,17 +1,18 @@
 from functools import wraps
-import asyncio
-import time
+import time, logging
+
+logger = logging.getLogger(__name__)
 
 def log_async_call(func):
     @wraps(func)
     async def wrapper(*args, **kwargs):
-        print(f"calling {func.__name__}")
+        logger.info("calling %s", func.__name__)
         start = time.perf_counter()
 
         result = await func(*args, **kwargs)
 
-        end = time.perf_counter()
-        print(f"done {func.__name__} in {end - start:.2f}s")
+        duration = time.perf_counter() - start
+        logger.info("done %s in %.2fs", func.__name__, duration)
         return result
 
     return wrapper

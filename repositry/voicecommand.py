@@ -8,6 +8,8 @@ from repositry import extraction
 from repositry.work import sales_agent, inventory_agent, support_agent, finance_agent, marketing_agent
 import asyncio
 
+logger = logging.getLogger(__name__)
+
 TEMP_VOICE_DIR = "TempVoice"
 
 # NOTE: We assigned the functions to "inventory" using dictionaries which helps clean the code better
@@ -20,13 +22,13 @@ AGENT_WORKERS = {
     "marketing": marketing_agent,
 }
 
-logger = logging.getLogger(__name__)
 whisper_model = WhisperModel("base", device="cpu")
 
 async def voice_command(file: UploadFile):
     # 1. Ensure the folder exists
     try:
         os.makedirs(TEMP_VOICE_DIR, exist_ok=True)
+        logger.info("Folder exists: %s", TEMP_VOICE_DIR)
     except OSError as e:
         logger.error(f"Could not create {TEMP_VOICE_DIR}: {e}")
         raise HTTPException(status_code=500, detail="Failed to prepare temp storage")
@@ -37,6 +39,7 @@ async def voice_command(file: UploadFile):
     try:
         with open(temp_path, "wb") as f:
             shutil.copyfileobj(file.file, f)
+            logger.info("Voice file %s saved to %s", file.filename, TEMP_VOICE_DIR)
     except OSError as e:
         logger.error(f"Failed to save {temp_path}: {e}")
         raise HTTPException(status_code=500, detail="Failed to save uploaded audio")
@@ -46,7 +49,9 @@ async def voice_command(file: UploadFile):
         try:
             segments, _ = whisper_model.transcribe(temp_path)
             transcript = " ".join(segment.text for segment in segments)
+            logger.info("Transcription for %s is complete", file.filename)
             if not transcript.strip():
+                logger.error("Could not transcribe %s", file.filename)
                 raise ValueError("Transcription returned empty text")
         except Exception as e:
             logger.error(f"Transcription failed for {temp_path}: {e}")
@@ -55,6 +60,11 @@ async def voice_command(file: UploadFile):
         # 4. Extract intent
         try:
             intent = await extraction.extract_intent(transcript)
+            logger.info(
+                "Intent extracted: role=%s description=%s",
+                intent["agent_role"],
+                intent["description"],
+            )
         except extraction.IntentServiceUnavailableError as e:
             logger.error(f"Intent service unavailable: {e}")
             raise HTTPException(status_code=503, detail="Intent service is temporarily unavailable")
@@ -79,6 +89,11 @@ async def voice_command(file: UploadFile):
                 if agent:
                     session.refresh(agent)
                 session.refresh(task)
+                logger.info(
+                    "Created task %s for agent %s",
+                    task.id,
+                    agent.id if agent else None,
+                )
                 if agent:
                     agent_id = agent.id
                     task_id = task.id
@@ -88,7 +103,15 @@ async def voice_command(file: UploadFile):
                         role = agent.role.strip().lower()
                         worker = AGENT_WORKERS.get(role)
                         if worker:
+                            logger.info(
+                                "Selected worker %s for role %s", worker.__name__, role
+                                )
                             asyncio.create_task(worker(task.description, agent_id, task_id))
+                            logger.info(
+                                "Dispatching task %s to %s worker",
+                                task.id,
+                                role,
+                            )
                         else:
                             logger.info(f"No worker configured for agent role: {agent.role}")
                 return {"transcript": transcript, "intent": intent, "task_created": task}

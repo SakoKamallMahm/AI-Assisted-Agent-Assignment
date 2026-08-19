@@ -1,6 +1,8 @@
-import json, os
+import json, os, logging, re
 from dotenv import load_dotenv
 from groq import APIConnectionError, APITimeoutError, Groq
+
+logger = logging.getLogger(__name__)
 
 # AI integration
 load_dotenv()
@@ -26,7 +28,7 @@ Voice command: "{transcript}"
 
     try:
         response = groq_client.chat.completions.create(
-            model="groq/compound",
+            model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"},  # forces valid JSON back
         )
@@ -34,10 +36,22 @@ Voice command: "{transcript}"
         raise IntentServiceUnavailableError("Could not reach the intent extraction service") from e
 
     raw_content = response.choices[0].message.content
+    logger.info("Raw Groq intent response: %s", raw_content)
     if raw_content is None:
         raise MalformedIntentError("The model returned an empty JSON response")
 
     try:
-        return json.loads(raw_content)
+        return parse_json_object(raw_content)
     except json.JSONDecodeError as e:
         raise MalformedIntentError("The model returned malformed JSON") from e
+    
+def parse_json_object(raw_content: str) -> dict:
+    try:
+        return json.loads(raw_content)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", raw_content, re.DOTALL)
+
+        if match is None:
+            raise
+
+        return json.loads(match.group())

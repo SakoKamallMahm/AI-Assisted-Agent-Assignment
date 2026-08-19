@@ -2,6 +2,14 @@ from sqlmodel import SQLModel
 from fastapi import FastAPI
 from routes import index, agents, tasks, voicecommand
 from database import engine
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    # NOTE Show INFO, WARNING, ERROR, and CRITICAL. Hide DEBUG.
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    # NOTE controls how each log line looks.
+)
 
 app = FastAPI()
 
@@ -25,3 +33,24 @@ SQLModel.metadata.create_all(engine)
 # NOTE: segments is the actual transcription result:
 # NOTE: info is metadata about the transcription run like duration, language
 # NOTE: right now the HTML uses polling to update the page every 2 seconds, for real projects look into WebSockets
+
+
+# NOTE: LOGGING
+# What Not To Log
+# Be careful not to log secrets.
+# Avoid logging:
+# - API keys
+# - passwords
+# - full auth headers
+# - private customer data
+# - large raw audio contents
+# - huge LLM responses unless debugging
+# For your project, this is okay:
+# Logging answers:
+# What happened?
+# When did it happen?
+# Which file/module did it happen in?
+# Was it normal, suspicious, or an error?
+# Which agent handled which task?
+# Did cleanup still run?
+# Which specialist failed?
