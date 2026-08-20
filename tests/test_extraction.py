@@ -109,3 +109,31 @@ def test_parse_json_object_extracts_json_from_extra_text():
 # NOTE: To run test do this:
 # cd C:\Users\PHANTOM\OneDrive\Desktop\Files\practices\VoiceAgent
 # .\venv\Scripts\python.exe -m pytest
+
+# ------------------- Test Tenacity -------------------
+from tenacity import retry, stop_after_attempt, wait_exponential, before_sleep_log
+import logging
+
+logger = logging.getLogger(__name__)
+
+attempt = 0
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=5),
+    before_sleep=before_sleep_log(logger, logging.WARNING),
+    reraise=True,
+)
+def unstable_function():
+    global attempt
+    attempt += 1
+    print(f"attempt {attempt}")
+
+    if attempt < 3:
+        raise ConnectionError("temporary network problem")
+
+    return "success"
+
+
+print(unstable_function())
