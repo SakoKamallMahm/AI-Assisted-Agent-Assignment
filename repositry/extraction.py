@@ -90,7 +90,7 @@ async def extract_intent(transcript: str) -> dict:
     prompt = f"""Extract a task from this voice command. Respond ONLY with valid JSON, no other text:
 {{"agent_role": "inventory", "description": "short task description"}}
 
-agent_role must be one of: Inventory, Support, Sales, Finance, Marketing
+agent_role must be one of: inventory, support, sales, finance, marketing
 
 Voice command: "{transcript}"
 """

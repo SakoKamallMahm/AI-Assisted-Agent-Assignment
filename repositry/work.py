@@ -1,6 +1,6 @@
 import asyncio
 from sqlmodel import Session
-from models import Agent, Task
+from models import Agent, Task, AgentStatus, TaskStatus
 from database import engine
 from decorator import log_async_call
 import logging
@@ -16,11 +16,11 @@ async def sales_agent(description: str, agent_id: int, task_id: int):
         task = session.get(Task, task_id)
 
         if agent:
-            agent.status = 'available'
+            agent.status = AgentStatus.AVAILABLE
             session.add(agent)
 
         if task:
-            task.status = 'complete'
+            task.status = TaskStatus.COMPLETE
             session.add(task)
 
         session.commit()
@@ -36,11 +36,11 @@ async def inventory_agent(description: str, agent_id: int, task_id: int):
         task = session.get(Task, task_id)
 
         if agent:
-            agent.status = 'available'
+            agent.status = AgentStatus.AVAILABLE
             session.add(agent)
 
         if task:
-            task.status = 'complete'
+            task.status = TaskStatus.COMPLETE
             session.add(task)
 
         session.commit()
@@ -56,11 +56,11 @@ async def support_agent(description: str, agent_id: int, task_id: int):
         task = session.get(Task, task_id)
 
         if agent:
-            agent.status = 'available'
+            agent.status = AgentStatus.AVAILABLE
             session.add(agent)
 
         if task:
-            task.status = 'complete'
+            task.status = TaskStatus.COMPLETE
             session.add(task)
 
         session.commit()
@@ -76,11 +76,11 @@ async def finance_agent(description: str, agent_id: int, task_id: int):
         task = session.get(Task, task_id)
 
         if agent:
-            agent.status = 'available'
+            agent.status = AgentStatus.AVAILABLE
             session.add(agent)
 
         if task:
-            task.status = 'complete'
+            task.status = TaskStatus.PENDING
             session.add(task)
 
         session.commit()
@@ -96,11 +96,11 @@ async def marketing_agent(description: str, agent_id: int, task_id: int):
         task = session.get(Task, task_id)
 
         if agent:
-            agent.status = 'available'
+            agent.status = AgentStatus.AVAILABLE
             session.add(agent)
 
         if task:
-            task.status = 'complete'
+            task.status = TaskStatus.PENDING
             session.add(task)
 
         session.commit()
