@@ -80,7 +80,7 @@ async def finance_agent(description: str, agent_id: int, task_id: int):
             session.add(agent)
 
         if task:
-            task.status = TaskStatus.PENDING
+            task.status = TaskStatus.COMPLETE
             session.add(task)
 
         session.commit()
@@ -100,7 +100,7 @@ async def marketing_agent(description: str, agent_id: int, task_id: int):
             session.add(agent)
 
         if task:
-            task.status = TaskStatus.PENDING
+            task.status = TaskStatus.COMPLETE
             session.add(task)
 
         session.commit()
