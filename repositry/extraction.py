@@ -1,3 +1,4 @@
+import asyncio
 import json, os, logging, re
 from dotenv import load_dotenv
 from groq import APIConnectionError, APITimeoutError, Groq, RateLimitError
@@ -14,6 +15,8 @@ logger = logging.getLogger(__name__)
 # AI integration
 load_dotenv()
 groq_client = Groq(api_key=os.environ["GROQ_API_KEY"])
+GROQ_CONCURRENCY_LIMIT = 2
+groq_semaphore = asyncio.Semaphore(GROQ_CONCURRENCY_LIMIT)
 
 class IntentExtractionError(Exception):
     """Base error for intent extraction failures."""
@@ -79,12 +82,33 @@ class MalformedIntentError(IntentExtractionError):
     reraise=True
 )
 async def create_groq_completion(prompt: str):
-    response = groq_client.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=[{"role": "user", "content": prompt}],
-        response_format={"type": "json_object"},  # forces valid JSON back
-    )
-    return response
+    if groq_semaphore.locked():
+        logger.info("Groq concurrency limit reached, request queued")
+    async with groq_semaphore:
+        response = groq_client.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"},  # forces valid JSON back
+            )
+        return response
+    
+# NOTE: Asyncio Semaphore:
+# It works just like asyncio gather but asyncio gather has got no limits, and imagine each user when they use this asyncio gather
+# they create 5 agents to run some task, and 20 users work at the same time, that is 100 agents and API calls
+# this creates massive stress which you need to reduce, asyncio semaphore creates this limit, its like a lock in parallel programming
+# they wait until one task is finished and then take the lock
+
+# Why the semaphore goes inside the retry-decorated function, not outside
+# This ordering matters and is easy to get backwards. If you acquired the semaphore before the retry logic 
+# (wrapping the whole retrying function), a single request that needs 3 retries would hold its permit the entire time 
+# it's retrying — starving other requests from ever getting a turn, even though the actual network call isn't happening 
+# during the backoff wait. Putting async with groq_semaphore inside, wrapped only around the actual request, 
+# means the permit is only held while a real request is in flight — released between retry attempts, 
+# so someone else can use that slot while this one is backing off.
+
+# Why 2 groq_semaphore? there is no universal number, this just depends on the provider, you can test it and have multuple requests
+# and see when will you hit a ratelimit error, if you hit it lower the number but if you are not hitting it increase it for
+# performance
 
 async def extract_intent(transcript: str) -> dict:
     prompt = f"""Extract a task from this voice command. Respond ONLY with valid JSON, no other text:
