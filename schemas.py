@@ -4,6 +4,46 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+class UserRegister(BaseModel):
+    username: str
+    password: str
+    
+    @field_validator('username', mode='before')
+    @classmethod
+    def validate_username(cls, value: str):
+        if not value.strip():
+            logger.warning("Username cannot be empty!")
+            raise ValueError("Username cannot be empty")
+        return value.strip()
+    
+    @field_validator('password', mode='before')
+    @classmethod
+    def validate_password(cls, value: str):
+        if not value.strip():
+            logger.warning("Password cannot be empty!")
+            raise ValueError("Password cannot be empty")
+        return value.strip()
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+    
+    @field_validator('username', mode='before')
+    @classmethod
+    def validate_username(cls, value: str):
+        if not value.strip():
+            logger.warning("Username cannot be empty!")
+            raise ValueError("Username cannot be empty")
+        return value.strip()
+    
+    @field_validator('password', mode='before')
+    @classmethod
+    def validate_password(cls, value: str):
+        if not value.strip():
+            logger.warning("Password cannot be empty!")
+            raise ValueError("Password cannot be empty")
+        return value.strip()
+
 class Intent(BaseModel):
     agent_role: AgentRole
     description: str

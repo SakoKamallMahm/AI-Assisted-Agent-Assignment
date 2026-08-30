@@ -30,6 +30,12 @@ class TaskStatus(str, Enum):
     IN_PROGRESS = 'in_progress'
     FAILED = 'failed'
 
+class User(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    username: str = Field(unique=True, index=True)
+    hashed_password: str
+    is_admin: bool = False
+
 # The actual database table — never exposed directly to the client
 class Agent(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -59,7 +65,7 @@ class TaskCreate(SQLModel):
     description: str
     
 class TaskRead(SQLModel):
-    id: str
+    id: int
     description: str
-    agent_id: str
-    status: AgentStatus
+    agent_id: Optional[int] = None
+    status: TaskStatus

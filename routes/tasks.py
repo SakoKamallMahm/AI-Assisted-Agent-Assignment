@@ -1,6 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from models import TaskCreate, TaskRead
 from repositry import tasks
+from authentication.dependencies import get_current_user
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix='/tasks',
@@ -9,15 +13,26 @@ router = APIRouter(
 
 # Manually create tasks through docs
 @router.post("/", tags=['Tasks'], response_model=TaskRead)
-def create_task(task: TaskCreate):
-    return tasks.create(task)
+async def create_task(task: TaskCreate):
+    logger.info(f"Task manually created by user:")
+    return await tasks.create(task)
 
 # Retrieve all tasks
 @router.get("/", tags=['Tasks'])
-def get_all_tasks():
+def get_all_tasks(current_user: dict = Depends(get_current_user)):
+    logger.info(f"All tasks returned by user: {current_user['username']}")
     return tasks.get_all()
     
 # Retrieve task by ID
 @router.get("/{id}", tags=['Tasks'])
-def get_task_by_id(id:int):
+def get_task_by_id(id:int, current_user: dict = Depends(get_current_user)):
+    logger.info(f"Task with id {id} retrieved by user: {current_user['username']}")
     return tasks.get_by_id(id)
+
+# Delete a task by ID
+@router.delete("/{id}")
+def delete_task(id: int, current_user: dict = Depends(get_current_user)):
+    logger.info(
+        f"Task with id {id} deleted by user: {current_user['username']}"
+    )
+    return tasks.delete(id)

@@ -1,6 +1,7 @@
 from sqlmodel import SQLModel
 from fastapi import FastAPI
-from routes import index, agents, tasks, voicecommand
+from fastapi.staticfiles import StaticFiles
+from routes import index, agents, tasks, voicecommand, auth
 from database import engine
 import logging
 
@@ -13,10 +14,14 @@ logging.basicConfig(
 
 app = FastAPI()
 
+app.mount("/CSS", StaticFiles(directory="CSS"), name="css")
+app.mount("/JS", StaticFiles(directory="JS"), name="js")
+
 app.include_router(index.router)
 app.include_router(agents.router)
 app.include_router(tasks.router)
 app.include_router(voicecommand.router)
+app.include_router(auth.router)
 
 SQLModel.metadata.create_all(engine)
     

@@ -116,6 +116,8 @@ async def extract_intent(transcript: str) -> dict:
 
 agent_role must be one of: inventory, support, sales, finance, marketing
 
+if the transcript does not explicitly mention any agent then i want you to decide for the agent which must be one of the above 5 agents
+
 Voice command: "{transcript}"
 """
     try:

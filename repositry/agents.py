@@ -1,3 +1,4 @@
+from fastapi import HTTPException, status
 from models import Agent, AgentCreate
 from sqlmodel import Session, select
 from database import engine
@@ -17,3 +18,12 @@ def get_all():
 def get_by_id(id: int):
     with Session(engine) as session:
         return session.exec(select(Agent).where(Agent.id == id)).first()
+    
+def delete(id: int):
+    with Session(engine) as session:
+        agent = session.exec(select(Agent).where(Agent.id == id)).first()
+        if not agent:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Agent with id {id} not found!")
+        session.delete(agent)
+        session.commit()
+        return {"detail": f"Agent with id {id} deleted successfully"}

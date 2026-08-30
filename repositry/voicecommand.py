@@ -106,37 +106,10 @@ async def voice_command(file: UploadFile):
 
         # 5. Assign the agent and create the task
         try:
-            with Session(engine) as session:
-                agent = session.exec(select(Agent).where(Agent.role == intent.agent_role)).first()
-                task = Task(description=intent.description, agent_id=agent.id if agent else None)
-                if agent:
-                    agent.status = AgentStatus.BUSY
-                    task.status = TaskStatus.IN_PROGRESS
-                    session.add(agent)
-                session.add(task)
-                session.commit()
-                if agent:
-                    session.refresh(agent)
-                session.refresh(task)
-
-                if agent:
-                    agent_id = agent.id
-                    task_id = task.id
-                    if agent_id is None or task_id is None:
-                        logger.warning("Agent or task id missing; skipping worker dispatch")
-                    else:
-                        worker = AGENT_WORKERS.get(intent.agent_role)
-                        if worker:
-                            logger.info("Selected worker %s for role %s", worker.__name__, intent.agent_role)
-                            asyncio.create_task(worker(task.description, agent_id, task_id))
-                        else:
-                            logger.info(f"No worker configured for agent role: {intent.agent_role}")
-
-                return {"transcript": transcript, "intent": intent.model_dump(), "task_created": task}
+            await dispatcher(intent, transcript)
         except Exception as e:
             logger.error(f"Database error creating task: {e}")
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to save task")
-
     finally:
         # 6. Always clean up the temp file, whether we succeeded or crashed above
         if os.path.exists(temp_path):
@@ -145,3 +118,30 @@ async def voice_command(file: UploadFile):
                 logger.info(f"Cleaned up {temp_path}")
             except OSError as e:
                 logger.warning(f"Failed to delete temp file {temp_path}: {e}")
+
+async def dispatcher(intent: Intent, transcript: str):
+    with Session(engine) as session:
+        agent = session.exec(select(Agent).where(Agent.role == intent.agent_role)).first()
+        task = Task(description=intent.description, agent_id=agent.id if agent else None)
+        if agent:
+            agent.status = AgentStatus.BUSY
+            task.status = TaskStatus.IN_PROGRESS
+            session.add(agent)
+        session.add(task)
+        session.commit()
+        if agent:
+            session.refresh(agent)
+        session.refresh(task)
+        if agent:
+            agent_id = agent.id
+            task_id = task.id
+            if agent_id is None or task_id is None:
+                logger.warning("Agent or task id missing; skipping worker dispatch")
+            else:
+                worker = AGENT_WORKERS.get(intent.agent_role)
+                if worker:
+                    logger.info("Selected worker %s for role %s", worker.__name__, intent.agent_role)
+                    asyncio.create_task(worker(task.description, agent_id, task_id))
+                else:
+                    logger.info(f"No worker configured for agent role: {intent.agent_role}")
+        return {"transcript": transcript, "intent": intent.model_dump(), "task_created": task}

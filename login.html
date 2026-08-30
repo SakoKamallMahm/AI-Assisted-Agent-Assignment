@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="CSS/login.css">
+</head>
+<body>
+
+<div class="login-card">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    DISPATCH <small>voice → agent console</small>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="login">Sign in</button>
+    <button class="tab-btn" data-tab="register">Register</button>
+  </div>
+
+  <!-- Login form -->
+  <form id="loginForm" class="auth-form">
+    <label for="loginUsername">Username</label>
+    <input id="loginUsername" type="text" autocomplete="username" required>
+
+    <label for="loginPassword">Password</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" required>
+
+    <button type="submit" class="submit-btn">Sign in</button>
+    <div id="loginError" class="error-line"></div>
+  </form>
+
+  <!-- Register form (hidden by default) -->
+  <form id="registerForm" class="auth-form hidden">
+    <label for="registerUsername">Username</label>
+    <input id="registerUsername" type="text" autocomplete="username" required>
+
+    <label for="registerPassword">Password</label>
+    <input id="registerPassword" type="password" autocomplete="new-password" required minlength="8">
+
+    <button type="submit" class="submit-btn">Create account</button>
+    <div id="registerError" class="error-line"></div>
+    <div id="registerSuccess" class="success-line"></div>
+  </form>
+</div>
+
+<script src="JS/login.js"></script>
+</body>
+</html>
