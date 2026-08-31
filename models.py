@@ -18,6 +18,7 @@ class AgentRole(str, Enum):
     SUPPORT = 'support'
     FINANCE = 'finance'
     MARKETING = 'marketing'
+    COMMUNICATOR = 'communicator'
     
 class AgentStatus(str, Enum):
     AVAILABLE = 'available'

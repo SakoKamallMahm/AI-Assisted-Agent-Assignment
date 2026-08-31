@@ -23,7 +23,7 @@ def get_all():
     
 def get_by_id(id:int):
     with Session(engine) as session:
-        return session.exec(select(Task).where(Task.id == id))
+        return session.exec(select(Task).where(Task.id == id)).first()
     
 def delete(id: int):
     with Session(engine) as session:

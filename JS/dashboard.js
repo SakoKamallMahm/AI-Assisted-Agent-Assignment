@@ -1,6 +1,6 @@
 // ---------- Auth guard ----------
-// If there's no token at all, don't even try to load the dashboard — send them to log in.
 const token = localStorage.getItem('access_token');
+
 if (!token) {
   window.location.href = '/login.html';
 }
@@ -9,7 +9,6 @@ function authHeaders(extra = {}) {
   return { 'Authorization': `Bearer ${token}`, ...extra };
 }
 
-// Call this whenever a fetch comes back 401 — the token is missing/expired/invalid.
 function handleAuthFailure() {
   localStorage.removeItem('access_token');
   window.location.href = '/login.html';
@@ -36,10 +35,10 @@ const intentOut = document.getElementById('intentOut');
 let mediaRecorder = null;
 let chunks = [];
 let isRecording = false;
-const RECORD_MS = 4000; // fixed-length recording
+const RECORD_MS = 4000;
 
 recordBtn.addEventListener('click', async () => {
-  if (isRecording) return; // ignore clicks while already recording
+  if (isRecording) return;
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -54,7 +53,7 @@ recordBtn.addEventListener('click', async () => {
     mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
 
     mediaRecorder.onstop = async () => {
-      stream.getTracks().forEach(track => track.stop()); // release the mic
+      stream.getTracks().forEach(track => track.stop());
       recordBtn.classList.remove('recording');
       statusLine.classList.remove('live');
       statusLine.textContent = 'Processing…';
@@ -66,8 +65,7 @@ recordBtn.addEventListener('click', async () => {
       try {
         const res = await fetch('/voice-command', {
           method: 'POST',
-          headers: authHeaders(), // NOTE: no Content-Type here — the browser sets the correct
-                                   // multipart boundary itself for FormData bodies
+          headers: authHeaders(),
           body: formData,
         });
 
@@ -75,12 +73,17 @@ recordBtn.addEventListener('click', async () => {
           handleAuthFailure();
           return;
         }
+
         if (!res.ok) throw new Error(`Server responded ${res.status}`);
 
         const data = await res.json();
         transcriptOut.textContent = data.transcript || '(empty)';
-        intentOut.textContent = data.intent ? JSON.stringify(data.intent, null, 2) : '(none)';
+        intentOut.textContent = data.intent
+          ? JSON.stringify(data.intent, null, 2)
+          : '(none)';
         statusLine.textContent = 'Done — click to record again';
+
+        await refreshBoard();
       } catch (err) {
         statusLine.textContent = 'Error reaching backend — is main.py running?';
         console.error(err);
@@ -90,7 +93,12 @@ recordBtn.addEventListener('click', async () => {
     };
 
     mediaRecorder.start();
-    setTimeout(() => { if (mediaRecorder.state !== 'inactive') mediaRecorder.stop(); }, RECORD_MS);
+
+    setTimeout(() => {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }, RECORD_MS);
 
   } catch (err) {
     statusLine.textContent = 'Microphone access denied or unavailable';
@@ -99,12 +107,140 @@ recordBtn.addEventListener('click', async () => {
   }
 });
 
-// ---------- Live dispatch board (polling) ----------
+// ---------- Modal ----------
+const modalOverlay = document.getElementById('modalOverlay');
+const modalTitle = document.getElementById('modalTitle');
+const agentForm = document.getElementById('agentForm');
+const taskForm = document.getElementById('taskForm');
+const modalError = document.getElementById('modalError');
+
+function openModal(type) {
+  modalOverlay.classList.remove('hidden');
+  modalError.textContent = '';
+
+  const isAgent = type === 'agent';
+  modalTitle.textContent = isAgent ? 'Add Agent' : 'Add Task';
+
+  agentForm.classList.toggle('hidden', !isAgent);
+  taskForm.classList.toggle('hidden', isAgent);
+
+  if (isAgent) {
+    document.getElementById('agentName').focus();
+  } else {
+    document.getElementById('taskDescription').focus();
+  }
+}
+
+function closeModal() {
+  modalOverlay.classList.add('hidden');
+  agentForm.reset();
+  taskForm.reset();
+  modalError.textContent = '';
+}
+
+document.getElementById('addAgentBtn').addEventListener('click', () => openModal('agent'));
+document.getElementById('addTaskBtn').addEventListener('click', () => openModal('task'));
+document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+
+document.querySelectorAll('.cancel-modal').forEach(btn => {
+  btn.addEventListener('click', closeModal);
+});
+
+modalOverlay.addEventListener('click', (e) => {
+  if (e.target === modalOverlay) closeModal();
+});
+
+// ---------- Create agent ----------
+agentForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  modalError.textContent = '';
+
+  const payload = {
+    name: document.getElementById('agentName').value.trim(),
+    role: document.getElementById('agentRole').value.trim()
+  };
+
+  if (!payload.name || !payload.role) return;
+
+  try {
+    const res = await fetch('/agents/', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload)
+    });
+
+    if (res.status === 401) {
+      handleAuthFailure();
+      return;
+    }
+
+    if (!res.ok) {
+      const detail = await readError(res);
+      throw new Error(detail);
+    }
+
+    closeModal();
+    await refreshBoard();
+  } catch (err) {
+    modalError.textContent = err.message || 'Could not create agent.';
+    console.error(err);
+  }
+});
+
+// ---------- Create task ----------
+// The task description is the prompt. The backend should send it through
+// the same AI role-selection / dispatch workflow used by voice commands.
+taskForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  modalError.textContent = '';
+
+  const description = document.getElementById('taskDescription').value.trim();
+
+  if (!description) return;
+
+  try {
+    const res = await fetch('/tasks/', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ description })
+    });
+
+    if (res.status === 401) {
+      handleAuthFailure();
+      return;
+    }
+
+    if (!res.ok) {
+      const detail = await readError(res);
+      throw new Error(detail);
+    }
+
+    closeModal();
+    await refreshBoard();
+  } catch (err) {
+    modalError.textContent = err.message || 'Could not create task.';
+    console.error(err);
+  }
+});
+
+async function readError(res) {
+  try {
+    const data = await res.json();
+    if (data.detail) {
+      return typeof data.detail === 'string'
+        ? data.detail
+        : JSON.stringify(data.detail);
+    }
+  } catch (_) {}
+  return `Server responded ${res.status}`;
+}
+
+// ---------- Live dispatch board ----------
 async function refreshBoard() {
   try {
     const [agentsRes, tasksRes] = await Promise.all([
-      fetch('/agents', { headers: authHeaders() }),
-      fetch('/tasks', { headers: authHeaders() }),
+      fetch('/agents/', { headers: authHeaders() }),
+      fetch('/tasks/', { headers: authHeaders() }),
     ]);
 
     if (agentsRes.status === 401 || tasksRes.status === 401) {
@@ -118,48 +254,78 @@ async function refreshBoard() {
     renderAgents(agents);
     renderTasks(tasks, agents);
   } catch (err) {
-    // Backend not reachable yet — fail quietly, next poll will retry
+    // Backend not reachable; next poll retries.
   }
 }
 
 function renderAgents(agents) {
   const container = document.getElementById('agentRoster');
+
   if (!agents.length) {
-    container.innerHTML = '<span class="empty-state" style="padding:0;">No agents yet — create some via /docs</span>';
+    container.innerHTML =
+      '<span class="empty-state" style="padding:0;">No agents yet — add one above.</span>';
     return;
   }
+
   container.innerHTML = agents.map(a => `
-    <div class="agent-chip ${a.status === 'busy' ? 'busy' : ''}">
+    <div class="agent-chip ${a.status === 'busy' ? 'busy' : ''}"
+         data-agent-id="${Number(a.id)}"
+         title="Open agent">
       <span class="dot"></span>
-      ${escapeHtml(a.name)} <span class="role">· ${escapeHtml(a.role)}</span>
+      ${escapeHtml(a.name)}
+      <span class="role">· ${escapeHtml(a.role)}</span>
     </div>
   `).join('');
+
+  container.querySelectorAll('.agent-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      window.location.href = `/agent.html?id=${encodeURIComponent(chip.dataset.agentId)}`;
+    });
+  });
 }
 
 function renderTasks(tasks, agents) {
   const list = document.getElementById('taskList');
+
   if (!tasks.length) {
-    list.innerHTML = '<div class="empty-state">No tasks yet. Speak a command to create one.</div>';
+    list.innerHTML =
+      '<div class="empty-state">No tasks yet. Speak a command or add one manually.</div>';
     return;
   }
 
-  const agentNameById = Object.fromEntries(agents.map(a => [a.id, a.name]));
+  const agentNameById = Object.fromEntries(
+    agents.map(a => [a.id, a.name])
+  );
 
   list.innerHTML = tasks.slice().reverse().map(t => {
-    const badgeClass = t.status === 'done' ? 'badge-done'
-                      : t.status === 'in_progress' ? 'badge-inprogress'
-                      : 'badge-pending';
-    const agentName = t.agent_id ? (agentNameById[t.agent_id] || `#${t.agent_id}`) : 'unassigned';
+    const badgeClass =
+      t.status === 'done' || t.status === 'completed'
+        ? 'badge-done'
+        : t.status === 'in_progress'
+          ? 'badge-inprogress'
+          : 'badge-pending';
+
+    const agentName = t.agent_id
+      ? (agentNameById[t.agent_id] || `#${t.agent_id}`)
+      : 'unassigned';
 
     return `
-      <div class="task-row">
+      <div class="task-row clickable" data-task-id="${Number(t.id)}">
         <span class="task-id">#${t.id}</span>
         <span>${escapeHtml(t.description)}</span>
         <span>${escapeHtml(agentName)}</span>
-        <span class="task-badge ${badgeClass}">${escapeHtml(t.status)}</span>
+        <span class="task-badge ${badgeClass}">
+          ${escapeHtml(t.status)}
+        </span>
       </div>
     `;
   }).join('');
+
+  list.querySelectorAll('.task-row.clickable').forEach(row => {
+    row.addEventListener('click', () => {
+      window.location.href = `/task.html?id=${encodeURIComponent(row.dataset.taskId)}`;
+    });
+  });
 }
 
 function escapeHtml(str) {

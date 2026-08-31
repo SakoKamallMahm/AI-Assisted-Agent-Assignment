@@ -22,11 +22,10 @@
 </header>
 
 <main>
-  <!-- Recorder panel -->
   <section class="panel recorder">
     <p class="panel-title">Voice Command</p>
 
-    <button id="recordBtn" title="Hold to record">
+    <button id="recordBtn" title="Record a command">
       <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2z"/></svg>
     </button>
 
@@ -41,14 +40,23 @@
     </div>
   </section>
 
-  <!-- Dispatch board -->
   <section class="panel">
     <div class="board-header">
       <p class="panel-title">Agents &amp; Task Queue</p>
     </div>
 
+    <div class="section-heading">
+      <span>Agents</span>
+      <button id="addAgentBtn" class="action-btn">+ Add Agent</button>
+    </div>
+
     <div id="agentRoster" class="agent-roster">
-      <span class="empty-state" style="padding:0;">No agents yet — create some via /docs</span>
+      <span class="empty-state" style="padding:0;">No agents yet.</span>
+    </div>
+
+    <div class="section-heading task-heading">
+      <span>Tasks</span>
+      <button id="addTaskBtn" class="action-btn">+ Add Task</button>
     </div>
 
     <div class="task-row header-row">
@@ -58,12 +66,52 @@
       <span>Status</span>
     </div>
     <div id="taskList">
-      <div class="empty-state">No tasks yet. Speak a command to create one.</div>
+      <div class="empty-state">No tasks yet. Speak a command or add one manually.</div>
     </div>
   </section>
 </main>
 
-<footer>FastAPI backend expected at same origin — /voice-command, /agents, /tasks</footer>
+<div id="modalOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <p id="modalTitle" class="panel-title">Add Agent</p>
+      <button id="closeModalBtn" class="close-btn" aria-label="Close">&times;</button>
+    </div>
+
+    <form id="agentForm" class="modal-form hidden">
+      <label for="agentName">Name</label>
+      <input id="agentName" name="name" type="text" required maxlength="100" autocomplete="off">
+
+      <label for="agentRole">Role</label>
+      <input id="agentRole" name="role" type="text" required maxlength="100" autocomplete="off">
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn cancel-modal">Cancel</button>
+        <button type="submit" class="primary-btn">Create Agent</button>
+      </div>
+    </form>
+
+    <form id="taskForm" class="modal-form hidden">
+      <label for="taskDescription">Task</label>
+      <textarea id="taskDescription" name="description" rows="5" required maxlength="2000"
+        placeholder="Describe what you want the system to do..."></textarea>
+
+      <p class="modal-help">
+        The description is sent through the same dispatch workflow as a voice command.
+        The AI determines the appropriate role and the backend assigns the worker.
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn cancel-modal">Cancel</button>
+        <button type="submit" class="primary-btn">Create Task</button>
+      </div>
+    </form>
+
+    <div id="modalError" class="modal-error"></div>
+  </div>
+</div>
+
+<footer>FastAPI backend — /voice-command, /agents, /tasks</footer>
 
 <script src="JS/dashboard.js"></script>
 </body>

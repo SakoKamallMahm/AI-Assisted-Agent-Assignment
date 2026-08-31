@@ -13,7 +13,8 @@ from repositry.work import (
     inventory_agent,
     support_agent,
     finance_agent,
-    marketing_agent
+    marketing_agent,
+    communicator_agent
     )
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ AGENT_WORKERS = {
     AgentRole.SUPPORT: support_agent,
     AgentRole.FINANCE: finance_agent,
     AgentRole.MARKETING: marketing_agent,
+    AgentRole.COMMUNICATOR: communicator_agent,
 }
 
 whisper_model = WhisperModel("base", device="cpu")
@@ -106,7 +108,7 @@ async def voice_command(file: UploadFile):
 
         # 5. Assign the agent and create the task
         try:
-            await dispatcher(intent, transcript)
+            return await dispatcher(intent, transcript)
         except Exception as e:
             logger.error(f"Database error creating task: {e}")
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to save task")

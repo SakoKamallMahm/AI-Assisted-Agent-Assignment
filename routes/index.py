@@ -15,3 +15,11 @@ def root():
 @router.get('/login.html')
 def login_page():
     return FileResponse("login.html")
+
+@router.get('/agent.html')
+def agent_page():
+    return FileResponse("agent.html")
+
+@router.get('/task.html')
+def task_page():
+    return FileResponse("task.html")

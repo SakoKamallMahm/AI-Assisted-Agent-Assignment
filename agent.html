@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch — Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="CSS/agent.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-dot"></span>
+    DISPATCH <small>agent console</small>
+  </div>
+  <div class="header-right">
+    <div id="clock">--:--:--</div>
+    <button id="logoutBtn">Log out</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="page-header">
+      <div>
+        <p class="panel-title">Agent Details</p>
+        <h1 id="agentNameHeading">Loading...</h1>
+      </div>
+      <button id="backBtn" class="secondary-btn">← Dashboard</button>
+    </div>
+
+    <div id="statusLine" class="status-line">Loading agent...</div>
+
+    <div class="details">
+      <div class="detail">
+        <span class="detail-label">ID</span>
+        <span id="agentId" class="detail-value">—</span>
+      </div>
+      <div class="detail">
+        <span class="detail-label">Name</span>
+        <span id="agentName" class="detail-value">—</span>
+      </div>
+      <div class="detail">
+        <span class="detail-label">Role</span>
+        <span id="agentRole" class="detail-value">—</span>
+      </div>
+      <div class="detail">
+        <span class="detail-label">Status</span>
+        <span id="agentStatus" class="detail-value">—</span>
+      </div>
+    </div>
+
+    <div class="danger-zone">
+      <button id="deleteBtn" class="delete-btn">Delete Agent</button>
+      <p id="errorLine" class="error-line"></p>
+    </div>
+  </section>
+</main>
+
+<footer>FastAPI endpoint — GET /agents/{id} · DELETE /agents/{id}</footer>
+<script src="JS/agent.js"></script>
+</body>
+</html>
