@@ -14,7 +14,8 @@ from repositry.work import (
     support_agent,
     finance_agent,
     marketing_agent,
-    communicator_agent
+    communicator_agent,
+    it_agent
     )
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ AGENT_WORKERS = {
     AgentRole.FINANCE: finance_agent,
     AgentRole.MARKETING: marketing_agent,
     AgentRole.COMMUNICATOR: communicator_agent,
+    AgentRole.IT : it_agent,
 }
 
 whisper_model = WhisperModel("base", device="cpu")

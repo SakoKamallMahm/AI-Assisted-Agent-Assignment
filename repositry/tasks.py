@@ -2,20 +2,17 @@ from fastapi import HTTPException, status
 from models import Task, TaskCreate
 from sqlmodel import Session, select
 from database import engine
-from repositry import extraction, voicecommand
+from repositry import voicecommand
+import logging
+
+logger = logging.getLogger(__name__)
 
 async def create(task: TaskCreate):
-    db_task = Task(**task.model_dump())
-    with Session(engine) as session:
-        session.add(db_task)
-        session.commit()
-        session.refresh(db_task)
-
     # IMPORTANT: extract_intent() returns a raw dict; dispatcher expects a validated Intent model.
     intent = await voicecommand.extract(task.description)
-    print("task created")
-    await voicecommand.dispatcher(intent, task.description)
-    return db_task
+    logger.info("Task created")
+    result = await voicecommand.dispatcher(intent, task.description)
+    return result["task_created"]
     
 def get_all():
     with Session(engine) as session:

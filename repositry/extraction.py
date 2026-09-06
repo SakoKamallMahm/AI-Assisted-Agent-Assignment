@@ -114,7 +114,7 @@ async def extract_intent(transcript: str) -> dict:
     prompt = f"""Extract a task from this voice command. Respond ONLY with valid JSON, no other text:
 {{"agent_role": "inventory", "description": "short task description"}}
 
-agent_role must be one of: inventory, support, sales, finance, marketing, communicator
+agent_role must be one of: inventory, support, sales, finance, marketing, communicator, it
 
 if the transcript does not explicitly mention any agent then i want you to decide for the agent which must be one of the above 5 agents
 

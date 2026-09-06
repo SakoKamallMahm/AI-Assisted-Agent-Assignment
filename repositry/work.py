@@ -126,3 +126,23 @@ async def communicator_agent(description: str, agent_id: int, task_id: int):
         session.commit()
         logger.info("Communicator agent completed task %s", task_id)
     return description
+
+@log_async_call
+async def it_agent(description: str, agent_id: int, task_id: int):
+    logger.info("IT agent started task %s", task_id)
+    await asyncio.sleep(6)
+    with Session(engine) as session:
+        agent = session.get(Agent, agent_id)
+        task = session.get(Task, task_id)
+
+        if agent:
+            agent.status = AgentStatus.AVAILABLE
+            session.add(agent)
+
+        if task:
+            task.status = TaskStatus.COMPLETE
+            session.add(task)
+
+        session.commit()
+        logger.info("IT agent completed task %s", task_id)
+    return description
