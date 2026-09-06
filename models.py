@@ -1,6 +1,7 @@
 from sqlmodel import SQLModel, Field
 from typing import Optional
 from enum import Enum
+from datetime import datetime
 
 # NOTE: ENUM basically limits the possible values for something like a string that it can accept
 #       To set -> role = AgentRole.SALE - To get value -> role.value (returns sales)
@@ -70,3 +71,16 @@ class TaskRead(SQLModel):
     description: str
     agent_id: Optional[int] = None
     status: TaskStatus
+    
+# --------- REFRESH TOKENS & REFRESH TOKEN ROTATION ----------------
+
+class RefreshToken(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    token: str = Field(unique=True, index=True)
+    user_id: int = Field(foreign_key="user.id")
+    family_id: str  # groups all tokens descended from one login together
+    expires_at: datetime
+    revoked: bool = False
+    
+# NOTE family_id is what makes theft detection possible: every refresh token issued from the same original login shares one family_id
+# If any token in a family is used after already being rotated, you revoke the whole family at once

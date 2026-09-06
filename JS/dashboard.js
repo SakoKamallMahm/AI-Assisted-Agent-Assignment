@@ -9,13 +9,44 @@ function authHeaders(extra = {}) {
   return { 'Authorization': `Bearer ${token}`, ...extra };
 }
 
-function handleAuthFailure() {
-  localStorage.removeItem('access_token');
-  window.location.href = '/login.html';
+async function refreshAccessToken() {
+  const refreshToken = localStorage.getItem('refresh_token');
+  if (!refreshToken) return false;
+
+  const res = await fetch('/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+
+  if (!res.ok) return false;
+
+  const data = await res.json();
+  localStorage.setItem('access_token', data.access_token);
+  localStorage.setItem('refresh_token', data.refresh_token);  // rotated — save the new one
+  return true;
 }
 
-document.getElementById('logoutBtn').addEventListener('click', () => {
+async function handleAuthFailure() {
+  const refreshed = await refreshAccessToken();
+  if (refreshed) {
+    refreshBoard();  // retry with the new token, user never notices
+  } else {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    window.location.href = '/login.html';  // refresh token also invalid — real logout needed
+  }
+}
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  const refreshToken = localStorage.getItem('refresh_token');
+  await fetch('/auth/logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
   localStorage.removeItem('access_token');
+  localStorage.removeItem('refresh_token');
   window.location.href = '/login.html';
 });
 
