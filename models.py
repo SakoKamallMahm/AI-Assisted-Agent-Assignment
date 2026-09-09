@@ -1,7 +1,7 @@
 from sqlmodel import SQLModel, Field
 from typing import Optional
 from enum import Enum
-from datetime import datetime
+from datetime import datetime, timezone
 
 # NOTE: ENUM basically limits the possible values for something like a string that it can accept
 #       To set -> role = AgentRole.SALE - To get value -> role.value (returns sales)
@@ -82,6 +82,9 @@ class RefreshToken(SQLModel, table=True):
     family_id: str  # groups all tokens descended from one login together
     expires_at: datetime
     revoked: bool = False
+    user_agent: str = ""
+    ip_address: str = ""
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     
 # NOTE family_id is what makes theft detection possible: every refresh token issued from the same original login shares one family_id
 # If any token in a family is used after already being rotated, you revoke the whole family at once

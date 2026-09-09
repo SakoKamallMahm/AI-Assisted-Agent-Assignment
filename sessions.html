@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sessions</title>
+  <link rel="stylesheet" href="CSS/sessions.css">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">ACCOUNT</div>
+        <h1>Active Sessions</h1>
+        <p class="subtitle">Manage the devices currently signed in to your account.</p>
+      </div>
+      <button id="dashboardBtn" class="secondary-btn" type="button">← Dashboard</button>
+    </header>
+
+    <section class="content-card">
+      <div class="section-heading">
+        <div>
+          <div class="section-label">SESSIONS</div>
+          <h2>Your active sessions</h2>
+        </div>
+        <button id="refreshBtn" class="outline-btn" type="button">↻ Refresh</button>
+      </div>
+
+      <div id="statusLine" class="status-line" aria-live="polite"></div>
+      <div id="sessionList" class="session-list">
+        <div class="loading-state">Loading sessions…</div>
+      </div>
+    </section>
+  </main>
+  <script src="JS/sessions.js"></script>
+</body>
+</html>

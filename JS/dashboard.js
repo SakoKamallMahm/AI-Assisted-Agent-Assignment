@@ -5,10 +5,6 @@ if (!token) {
   window.location.href = '/login.html';
 }
 
-function authHeaders(extra = {}) {
-  return { 'Authorization': `Bearer ${token}`, ...extra };
-}
-
 async function refreshAccessToken() {
   const refreshToken = localStorage.getItem('refresh_token');
   if (!refreshToken) return false;
@@ -96,7 +92,7 @@ recordBtn.addEventListener('click', async () => {
       try {
         const res = await fetch('/voice-command', {
           method: 'POST',
-          headers: authHeaders(),
+          credentials: 'include',   // tells the browser to send cookies on this request
           body: formData,
         });
 
@@ -196,7 +192,7 @@ agentForm.addEventListener('submit', async (e) => {
   try {
     const res = await fetch('/agents/', {
       method: 'POST',
-      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'include',   // tells the browser to send cookies on this request
       body: JSON.stringify(payload)
     });
 
@@ -232,7 +228,7 @@ taskForm.addEventListener('submit', async (e) => {
   try {
     const res = await fetch('/tasks/', {
       method: 'POST',
-      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'include',   // tells the browser to send cookies on this request
       body: JSON.stringify({ description })
     });
 
@@ -270,8 +266,8 @@ async function readError(res) {
 async function refreshBoard() {
   try {
     const [agentsRes, tasksRes] = await Promise.all([
-      fetch('/agents/', { headers: authHeaders() }),
-      fetch('/tasks/', { headers: authHeaders() }),
+      fetch('/agents/', {credentials: 'include'}),
+      fetch('/tasks/', { credentials: 'include'}),
     ]);
 
     if (agentsRes.status === 401 || tasksRes.status === 401) {

@@ -23,3 +23,7 @@ def agent_page():
 @router.get('/task.html')
 def task_page():
     return FileResponse("task.html")
+
+@router.get('/sessions.html')
+def sessions_page():
+    return FileResponse("sessions.html")

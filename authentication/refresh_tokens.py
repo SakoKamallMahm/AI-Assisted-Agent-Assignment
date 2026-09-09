@@ -1,4 +1,5 @@
 # authentication/refresh_tokens.py
+from fastapi import Request
 import secrets
 from datetime import datetime, timedelta, timezone
 from sqlmodel import Session, select
@@ -6,7 +7,7 @@ from models import RefreshToken
 
 REFRESH_TOKEN_EXPIRE_DAYS = 2
 
-def create_refresh_token(session: Session, user_id: int, family_id: str | None = None) -> str:
+def create_refresh_token(session: Session, user_id: int, request: Request, family_id: str | None = None) -> str:
     raw_token = secrets.token_urlsafe(48)
     family_id = family_id or secrets.token_urlsafe(16)  # new family if this is a fresh login
 
@@ -15,13 +16,15 @@ def create_refresh_token(session: Session, user_id: int, family_id: str | None =
         user_id=user_id,
         family_id=family_id,
         expires_at=datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        user_agent=request.headers.get("user-agent", "unknown"),
+        ip_address=request.client.host if request.client else "unknown",
     )
     session.add(record)
     session.commit()
     return raw_token
 
 
-def rotate_refresh_token(session: Session, old_token: str) -> tuple[str, int]:
+def rotate_refresh_token(session: Session, old_token: str, request: Request) -> tuple[str, int]:
     """Validates an incoming refresh token, revokes it, and issues a new one in the same family.
     Returns (new_refresh_token, user_id). Raises ValueError on any invalid/reused/expired token."""
 
@@ -50,7 +53,7 @@ def rotate_refresh_token(session: Session, old_token: str) -> tuple[str, int]:
     session.add(record)
     session.commit()
 
-    new_token = create_refresh_token(session, record.user_id, family_id=record.family_id)
+    new_token = create_refresh_token(session, record.user_id, request=request, family_id=record.family_id)
     return new_token, record.user_id
 
 # NOTE: Refresh tokens don't need to be JWTs at all
