@@ -1,15 +1,28 @@
-from fastapi import HTTPException
+from fastapi import HTTPException, Request, Depends, status
 from sqlmodel import Session, select
-from models import User
+from models import User, RefreshToken
+from database import get_session
 from schemas import UserRegister, UserLogin
 from authentication.hashing import hash_password, verify_password
 from authentication.jwt_handler import create_access_token
-from authentication.refresh_tokens import create_refresh_token
+from authentication.refresh_tokens import create_refresh_token, rotate_refresh_token
+from authentication.dependencies import get_current_user
+import redis
+
+r = redis.Redis(host="localhost", port=6379, decode_responses=True)
+
+# NOTE: This adds Rate Limiting to a user logging in too many times
+async def check_rate_limit(key: str, max_attempts: int, window_seconds: int):
+    current = await r.incr(key)
+    if current == 1:
+        r.expire(key, window_seconds)
+    if current > max_attempts:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many attempts, try again later")
 
 def register(user_in: UserRegister, session: Session):
     existing = session.exec(select(User).where(User.username == user_in.username)).first()
     if existing:
-        raise HTTPException(status_code=409, detail="Username already taken")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
     user = User(username=user_in.username, hashed_password=hash_password(user_in.password))
     session.add(user)
@@ -17,20 +30,72 @@ def register(user_in: UserRegister, session: Session):
     session.refresh(user)
     return {"id": user.id, "username": user.username}  # never return hashed_password
 
-def login(credentials: UserLogin, session: Session):
+def login(credentials: UserLogin, session: Session, request: Request):
     user = session.exec(select(User).where(User.username == credentials.username)).first()
 
     # Deliberately vague error either way — don't reveal whether the username exists
     if not user or not verify_password(credentials.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
 
     user_id = user.id
     if user_id is None:
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
     access_token = create_access_token(user_id=user_id, username=user.username)
-    refresh_token = create_refresh_token(session, user_id=user_id)  # new family — fresh login
+    refresh_token = create_refresh_token(session, user_id=user_id, request=request)  # new family — fresh login
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
     }
+    
+def refresh(body: dict, request: Request, session: Session = Depends(get_session)):
+    old_token = body.get("refresh_token")
+    if not old_token:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="refresh_token required")
+
+    try:
+        new_refresh_token, user_id = rotate_refresh_token(session, old_token, request)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+
+    user = session.get(User, user_id)
+    if user is None or user.id is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+
+    new_access_token = create_access_token(user_id=user.id, username=user.username)
+
+    return {
+        "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
+        "token_type": "bearer",
+    }
+    
+def logout(body: dict, session: Session = Depends(get_session)):
+    token = body.get("refresh_token")
+    record = session.exec(select(RefreshToken).where(RefreshToken.token == token)).first()
+    if record:
+        record.revoked = True
+        session.add(record)
+        session.commit()
+    return {"detail": "Logged out"}
+
+def list_sessions(current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+    tokens = session.exec(
+        select(RefreshToken).where(
+            RefreshToken.user_id == current_user["id"],
+            RefreshToken.revoked == False,
+        )
+    ).all()
+    return [
+        {"id": t.id, "user_agent": t.user_agent, "ip_address": t.ip_address, "created_at": t.created_at}
+        for t in tokens
+    ]
+    
+def revoke_session(session_id: int, current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+    record = session.get(RefreshToken, session_id)
+    if not record or record.user_id != current_user["id"]:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    record.revoked = True
+    session.add(record)
+    session.commit()
+    return {"detail": "Session revoked"}
