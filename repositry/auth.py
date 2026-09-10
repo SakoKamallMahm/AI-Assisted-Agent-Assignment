@@ -7,7 +7,7 @@ from authentication.hashing import hash_password, verify_password
 from authentication.jwt_handler import create_access_token
 from authentication.refresh_tokens import create_refresh_token, rotate_refresh_token
 from authentication.dependencies import get_current_user
-import redis
+import redis.asyncio as redis
 
 r = redis.Redis(host="localhost", port=6379, decode_responses=True)
 
@@ -15,7 +15,7 @@ r = redis.Redis(host="localhost", port=6379, decode_responses=True)
 async def check_rate_limit(key: str, max_attempts: int, window_seconds: int):
     current = await r.incr(key)
     if current == 1:
-        r.expire(key, window_seconds)
+        await r.expire(key, window_seconds)
     if current > max_attempts:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many attempts, try again later")
 

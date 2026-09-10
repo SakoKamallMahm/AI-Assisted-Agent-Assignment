@@ -2,7 +2,7 @@ from sqlmodel import SQLModel
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from routes import index, agents, tasks, voicecommand, auth
-from database import engine
+from database import engine, migrate_schema
 import logging
 
 logging.basicConfig(
@@ -24,6 +24,7 @@ app.include_router(voicecommand.router)
 app.include_router(auth.router)
 
 SQLModel.metadata.create_all(engine)
+migrate_schema(engine)
     
 # Voice Transcription
 # NOTE: with is like a try clause it handles resource cleanup, does not handle error responses

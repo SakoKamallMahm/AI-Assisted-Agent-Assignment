@@ -15,6 +15,10 @@ document.getElementById('logoutBtn').addEventListener('click', async () => {
   window.location.href = '/login.html';
 });
 
+document.getElementById('sessionsBtn').addEventListener('click', () => {
+  window.location.href = 'sessions.html';
+});
+
 function tickClock() {
   document.getElementById('clock').textContent = new Date().toLocaleTimeString();
 }

@@ -6,7 +6,7 @@
 <title>Dispatch — Voice Agent Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="CSS/dashboard.css">
+<link rel="stylesheet" href="CSS/dashboard.css?v=2">
 </head>
 <body>
 
@@ -17,7 +17,8 @@
   </div>
   <div class="header-right">
     <div id="clock">--:--:--</div>
-    <button id="logoutBtn">Log out</button>
+    <button id="sessionsBtn" class="logout-btn" type="button">Sessions</button>
+    <button id="logoutBtn" class="logout-btn">Log out</button>
   </div>
 </header>
 
@@ -113,6 +114,6 @@
 
 <footer>FastAPI backend — /voice-command, /agents, /tasks</footer>
 
-<script src="JS/dashboard.js"></script>
+<script src="JS/dashboard.js?v=2"></script>
 </body>
 </html>

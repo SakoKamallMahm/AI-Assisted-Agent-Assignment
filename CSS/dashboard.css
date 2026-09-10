@@ -73,7 +73,8 @@ button {
   font-family: 'IBM Plex Mono', monospace;
 }
 
-#logoutBtn {
+#logoutBtn,
+#sessionsBtn {
   background: transparent;
   border: 1px solid var(--panel-border);
   color: var(--text-dim);
@@ -85,7 +86,8 @@ button {
   transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-#logoutBtn:hover {
+#logoutBtn:hover,
+#sessionsBtn:hover {
   border-color: var(--accent-error);
   color: var(--accent-error);
 }
