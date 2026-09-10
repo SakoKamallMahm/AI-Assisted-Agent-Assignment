@@ -1,6 +1,7 @@
 from sqlmodel import SQLModel
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from routes import index, agents, tasks, voicecommand, auth
 from database import engine, migrate_schema
 import logging
@@ -16,6 +17,14 @@ app = FastAPI()
 
 app.mount("/CSS", StaticFiles(directory="CSS"), name="css")
 app.mount("/JS", StaticFiles(directory="JS"), name="js")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:8000"],  # exact origin(s), never "*", once using cookies
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(index.router)
 app.include_router(agents.router)

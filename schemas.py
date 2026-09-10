@@ -16,13 +16,12 @@ class UserRegister(BaseModel):
             raise ValueError("Username cannot be empty")
         return value.strip()
     
-    @field_validator('password', mode='before')
+    @field_validator("password", mode="before")
     @classmethod
-    def validate_password(cls, value: str):
-        if not value.strip():
-            logger.warning("Password cannot be empty!")
-            raise ValueError("Password cannot be empty")
-        return value.strip()
+    def password_strong_enough(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return v
 
 class UserLogin(BaseModel):
     username: str

@@ -23,7 +23,7 @@ async def login_user(credentials: UserLogin, request: Request, response: Respons
         key="access_token",
         value=result["access_token"],
         httponly=True,       # JavaScript cannot read this — the whole point
-        secure=True,         # only sent over HTTPS — set False only for local http:// testing
+        secure=False,         # only sent over HTTPS — set False only for local http:// testing
         samesite="lax",      # blocks the cookie being sent on most cross-site requests — your main CSRF defense
         max_age=60 * 60,      # match your access token's actual expiry, in seconds
     )
@@ -31,7 +31,7 @@ async def login_user(credentials: UserLogin, request: Request, response: Respons
         key="refresh_token",
         value=result["refresh_token"],
         httponly=True,
-        secure=True,
+        secure=False,
         samesite="lax",
         max_age=2 * 24 * 60 * 60,
         path="/auth/refresh",  # only sent to the refresh endpoint — narrows exposure further
@@ -63,3 +63,13 @@ def list_sessions(current_user: dict = Depends(get_current_user), session: Sessi
 @router.delete("/sessions/{session_id}")
 def revoke_session(session_id: int, current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
     return auth.revoke_session(session_id, current_user, session)
+
+# Next endpoint to work on:
+# @router.post("/logout-all")
+# def logout_all_sessions(current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+#     tokens = session.exec(select(RefreshToken).where(RefreshToken.user_id == current_user["id"])).all()
+#     for t in tokens:
+#         t.revoked = True
+#         session.add(t)
+#     session.commit()
+#     return {"detail": "Logged out of all sessions"}
