@@ -1,3 +1,30 @@
+// CSRF protection for state-changing requests.
+// The csrf_token cookie must be readable by JavaScript (not HttpOnly).
+function getCsrfToken() {
+  return document.cookie
+    .split('; ')
+    .find(row => row.startsWith('csrf_token='))
+    ?.split('=')[1];
+}
+
+function csrfHeaders(extra = {}) {
+  const token = getCsrfToken();
+  return {
+    ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
+    ...extra
+  };
+}
+
+function parseUtcDate(value) {
+    if (!value) return null;
+
+    if (!value.endsWith('Z') && !value.includes('+')) {
+        value += 'Z';
+    }
+
+    return new Date(value);
+}
+
 // ---------- Auth ----------
 function handleAuthFailure() {
   // Authentication is cookie-based. JavaScript must not read/store/send tokens.
@@ -39,18 +66,40 @@ function formatDevice(userAgent) {
 
 function formatRelativeTime(value) {
   if (!value) return 'created time unavailable';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return `created ${value}`;
-  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+
+  const date = parseUtcDate(value);
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return `created ${value}`;
+  }
+
+  const seconds = Math.max(
+    0,
+    Math.round((Date.now() - date.getTime()) / 1000)
+  );
+
   if (seconds < 60) return 'created just now';
+
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `created ${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  if (minutes < 60) {
+    return `created ${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  }
+
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `created ${hours} hour${hours === 1 ? '' : 's'} ago`;
+  if (hours < 24) {
+    return `created ${hours} hour${hours === 1 ? '' : 's'} ago`;
+  }
+
   const days = Math.floor(hours / 24);
-  if (days < 30) return `created ${days} day${days === 1 ? '' : 's'} ago`;
+  if (days < 30) {
+    return `created ${days} day${days === 1 ? '' : 's'} ago`;
+  }
+
   const months = Math.floor(days / 30);
-  if (months < 12) return `created ${months} month${months === 1 ? '' : 's'} ago`;
+  if (months < 12) {
+    return `created ${months} month${months === 1 ? '' : 's'} ago`;
+  }
+
   const years = Math.floor(months / 12);
   return `created ${years} year${years === 1 ? '' : 's'} ago`;
 }
@@ -120,7 +169,8 @@ async function revokeSession(sessionId, button) {
   try {
     const res = await fetch(`/auth/sessions/${encodeURIComponent(sessionId)}`, {
       method: 'DELETE',
-      credentials: 'include'
+      credentials: 'include',
+      headers: csrfHeaders()
     });
 
     if (res.status === 401) {

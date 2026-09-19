@@ -4,7 +4,8 @@ from sqlmodel import Session
 from schemas import UserRegister, UserLogin
 from repositry import auth
 from database import get_session
-from authentication.dependencies import get_current_user
+from authentication.dependencies import get_current_user, verify_csrf
+import secrets
 
 router = APIRouter(
     prefix="/auth", 
@@ -17,30 +18,11 @@ def register_user(user_in: UserRegister, session: Session = Depends(get_session)
 
 @router.post("/login")
 async def login_user(credentials: UserLogin, request: Request, response: Response, session: Session = Depends(get_session)):
-    await auth.check_rate_limit(f"login_attempts:{credentials.username}", max_attempts=5, window_seconds=300)
-    result = auth.login(credentials, session, request)
-    response.set_cookie(
-        key="access_token",
-        value=result["access_token"],
-        httponly=True,       # JavaScript cannot read this — the whole point
-        secure=False,         # only sent over HTTPS — set False only for local http:// testing
-        samesite="lax",      # blocks the cookie being sent on most cross-site requests — your main CSRF defense
-        max_age=60 * 60,      # match your access token's actual expiry, in seconds
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=result["refresh_token"],
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=2 * 24 * 60 * 60,
-        path="/auth/refresh",  # only sent to the refresh endpoint — narrows exposure further
-    )
-    # NOTE: Added HttpOnly cookies
-    return {"detail": "Logged in"}  # no tokens in the body anymore — they're in cookies now
+    await auth.check_rate_limit(f"login_attempts:{credentials.username}", max_attempts=7, window_seconds=300)
+    return auth.login(credentials, session, request, response)  # no tokens in the body anymore — they're in cookies now
 
 @router.post("/refresh")
-async def refresh(body: dict, request: Request, session: Session = Depends(get_session)):
+async def refresh(body: dict, request: Request, session: Session = Depends(get_session), _: None = Depends(verify_csrf)):
     client_ip = request.client.host if request.client else "unknown"
     await auth.check_rate_limit(f"refresh_attempts:{client_ip}", max_attempts=20, window_seconds=60)
     return auth.refresh(body, request, session)
@@ -51,8 +33,8 @@ async def refresh(body: dict, request: Request, session: Session = Depends(get_s
 # so it can't be used again even if someone captured it earlier:
 
 @router.post("/logout")
-def logout(body: dict, session: Session = Depends(get_session)):
-    return auth.logout(body, session)
+def logout(request: Request, response: Response, session: Session = Depends(get_session), _: None = Depends(verify_csrf)):
+    return auth.logout(request, response, session)
 
 # NOTE: Added Device/Session tracking for user
 
@@ -61,7 +43,8 @@ def list_sessions(current_user: dict = Depends(get_current_user), session: Sessi
     return auth.list_sessions(current_user, session)
 
 @router.delete("/sessions/{session_id}")
-def revoke_session(session_id: int, current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+def revoke_session(session_id: int, current_user: dict = Depends(get_current_user), session: Session = Depends(get_session),
+                   _: None = Depends(verify_csrf)):
     return auth.revoke_session(session_id, current_user, session)
 
 # Next endpoint to work on:

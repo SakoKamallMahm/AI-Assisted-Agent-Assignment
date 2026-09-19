@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from models import TaskCreate, TaskRead
 from repositry import tasks
-from authentication.dependencies import get_current_user
+from authentication.dependencies import get_current_user, verify_csrf
 import logging
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,7 @@ router = APIRouter(
 
 # Manually create tasks through docs
 @router.post("/", tags=['Tasks'], response_model=TaskRead)
-async def create_task(task: TaskCreate):
+async def create_task(task: TaskCreate, current_user: dict = Depends(get_current_user), _: None = Depends(verify_csrf)):
     logger.info(f"Task manually created by user:")
     return await tasks.create(task)
 
@@ -31,7 +31,7 @@ def get_task_by_id(id:int, current_user: dict = Depends(get_current_user)):
 
 # Delete a task by ID
 @router.delete("/{id}")
-def delete_task(id: int, current_user: dict = Depends(get_current_user)):
+def delete_task(id: int, current_user: dict = Depends(get_current_user), _: None = Depends(verify_csrf)):
     logger.info(
         f"Task with id {id} deleted by user: {current_user['username']}"
     )

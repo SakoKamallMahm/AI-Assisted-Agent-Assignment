@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from models import AgentRead, AgentCreate
 from repositry import agents
-from authentication.dependencies import get_current_user
+from authentication.dependencies import get_current_user, verify_csrf
 import logging
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,7 @@ router = APIRouter(
 
 # Manually create agents through docs
 @router.post("/", tags=['Agents'], response_model=AgentRead)
-def create_agent(agent: AgentCreate, current_user: dict = Depends(get_current_user)):
+def create_agent(agent: AgentCreate, current_user: dict = Depends(get_current_user), _: None = Depends(verify_csrf)):
     logger.info(f"Agent manually created by user: {current_user['username']}")
     return agents.create(agent)
 
@@ -31,7 +31,7 @@ def get_agent_by_id(id: int, current_user: dict = Depends(get_current_user)):
 
 # Delete an agent by ID
 @router.delete("/{id}")
-def delete_agent(id: int, current_user: dict = Depends(get_current_user)):
+def delete_agent(id: int, current_user: dict = Depends(get_current_user), _: None = Depends(verify_csrf)):
     logger.info(
         f"Agent with id {id} deleted by user: {current_user['username']}"
     )

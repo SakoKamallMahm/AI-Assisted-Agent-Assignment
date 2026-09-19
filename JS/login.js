@@ -1,3 +1,20 @@
+// CSRF protection for state-changing requests.
+// The csrf_token cookie must be readable by JavaScript (not HttpOnly).
+function getCsrfToken() {
+  return document.cookie
+    .split('; ')
+    .find(row => row.startsWith('csrf_token='))
+    ?.split('=')[1];
+}
+
+function csrfHeaders(extra = {}) {
+  const token = getCsrfToken();
+  return {
+    ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
+    ...extra
+  };
+}
+
 // ---------- Tab switching ----------
 const tabButtons = document.querySelectorAll('.tab-btn');
 const loginForm = document.getElementById('loginForm');
@@ -30,7 +47,8 @@ loginForm.addEventListener('submit', async (e) => {
   try {
     const res = await fetch('/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: csrfHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ username, password }),
     });
 
@@ -40,10 +58,9 @@ loginForm.addEventListener('submit', async (e) => {
       return;
     }
 
-    const data = await res.json();
-    localStorage.setItem('access_token', data.access_token);
-    localStorage.setItem('refresh_token', data.refresh_token);
-    window.location.href = '/'; // go to the dashboard (index.html)
+    // Tokens are stored in HttpOnly cookies by the backend.
+    // JavaScript must not read or store access/refresh tokens.
+    window.location.href = '/';
 
   } catch (err) {
     errorEl.textContent = 'Could not reach the server — is main.py running?';
@@ -65,7 +82,8 @@ registerForm.addEventListener('submit', async (e) => {
   try {
     const res = await fetch('/auth/register', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: csrfHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ username, password }),
     });
 

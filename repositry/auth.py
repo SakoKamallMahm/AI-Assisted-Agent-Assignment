@@ -1,4 +1,4 @@
-from fastapi import HTTPException, Request, Depends, status
+from fastapi import HTTPException, Request, Response, Depends, status
 from sqlmodel import Session, select
 from models import User, RefreshToken
 from database import get_session
@@ -7,7 +7,7 @@ from authentication.hashing import hash_password, verify_password
 from authentication.jwt_handler import create_access_token
 from authentication.refresh_tokens import create_refresh_token, rotate_refresh_token
 from authentication.dependencies import get_current_user
-import redis.asyncio as redis
+import redis.asyncio as redis, secrets
 
 r = redis.Redis(host="localhost", port=6379, decode_responses=True)
 
@@ -30,7 +30,7 @@ def register(user_in: UserRegister, session: Session):
     session.refresh(user)
     return {"id": user.id, "username": user.username}  # never return hashed_password
 
-def login(credentials: UserLogin, session: Session, request: Request):
+def login(credentials: UserLogin, session: Session, request: Request, response: Response):
     user = session.exec(select(User).where(User.username == credentials.username)).first()
 
     # Deliberately vague error either way — don't reveal whether the username exists
@@ -42,6 +42,34 @@ def login(credentials: UserLogin, session: Session, request: Request):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
     access_token = create_access_token(user_id=user_id, username=user.username)
     refresh_token = create_refresh_token(session, user_id=user_id, request=request)  # new family — fresh login
+    csrf_token = secrets.token_urlsafe(32)
+    
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,       # JavaScript cannot read this — the whole point
+        secure=False,         # only sent over HTTPS — set False only for local http:// testing
+        samesite="lax",      # blocks the cookie being sent on most cross-site requests — your main CSRF defense
+        max_age=60 * 60,      # match your access token's actual expiry, in seconds
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=2 * 24 * 60 * 60,
+        path="/auth",  # only sent to the auth endpoint — narrows exposure further
+    )
+    response.set_cookie(
+        "csrf_token", 
+        csrf_token, 
+        httponly=False, # NOTE: csrf_token cookie must be available to JavaScript, meaning it cannot be HttpOnly.
+        secure=True, 
+        samesite="lax"
+    )
+    
+    # NOTE: Added HttpOnly cookies
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
@@ -70,13 +98,21 @@ def refresh(body: dict, request: Request, session: Session = Depends(get_session
         "token_type": "bearer",
     }
     
-def logout(body: dict, session: Session = Depends(get_session)):
-    token = body.get("refresh_token")
-    record = session.exec(select(RefreshToken).where(RefreshToken.token == token)).first()
-    if record:
-        record.revoked = True
-        session.add(record)
-        session.commit()
+def logout(request: Request, response: Response,session: Session = Depends(get_session)):
+    refresh_token = request.cookies.get("refresh_token")
+    print("Logout refresh token:", refresh_token)
+    if refresh_token:
+        record = session.exec(select(RefreshToken).where(RefreshToken.token == refresh_token)).first()
+        print("Logout record:", record.id if record else None)
+        if record:
+            print("Before revoke:", record.revoked)
+            record.revoked = True
+            session.add(record)
+            session.commit()
+            print("After revoke:", record.revoked)
+    response.delete_cookie("access_token")
+    response.delete_cookie("refresh_token")
+    response.delete_cookie("csrf_token")
     return {"detail": "Logged out"}
 
 def list_sessions(current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):

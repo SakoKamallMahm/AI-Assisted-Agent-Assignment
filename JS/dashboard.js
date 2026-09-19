@@ -1,3 +1,20 @@
+// CSRF protection for state-changing requests.
+// The csrf_token cookie must be readable by JavaScript (not HttpOnly).
+function getCsrfToken() {
+  return document.cookie
+    .split('; ')
+    .find(row => row.startsWith('csrf_token='))
+    ?.split('=')[1];
+}
+
+function csrfHeaders(extra = {}) {
+  const token = getCsrfToken();
+  return {
+    ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
+    ...extra
+  };
+}
+
 // Cookie-based authentication: no localStorage, no Authorization header.
 function handleAuthFailure() {
   window.location.href = '/login.html';
@@ -7,7 +24,8 @@ document.getElementById('logoutBtn').addEventListener('click', async () => {
   try {
     await fetch('/auth/logout', {
       method: 'POST',
-      credentials: 'include'
+      credentials: 'include',
+      headers: csrfHeaders()
     });
   } catch (err) {
     console.error('Logout request failed:', err);
@@ -54,7 +72,7 @@ recordBtn.addEventListener('click', async () => {
       const formData = new FormData();
       formData.append('file', blob, 'recording.webm');
       try {
-        const res = await fetch('/voice-command', { method: 'POST', credentials: 'include', body: formData });
+        const res = await fetch('/voice-command', { method: 'POST', credentials: 'include', headers: csrfHeaders(), body: formData });
         if (res.status === 401) { handleAuthFailure(); return; }
         if (!res.ok) throw new Error(`Server responded ${res.status}`);
         const data = await res.json();
@@ -111,7 +129,7 @@ agentForm.addEventListener('submit', async e => {
   const payload = { name: document.getElementById('agentName').value.trim(), role: document.getElementById('agentRole').value.trim() };
   if (!payload.name || !payload.role) return;
   try {
-    const res = await fetch('/agents/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const res = await fetch('/agents/', { method: 'POST', credentials: 'include', headers: csrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(payload) });
     if (res.status === 401) { handleAuthFailure(); return; }
     if (!res.ok) throw new Error(await readError(res));
     closeModal(); await refreshBoard();
@@ -123,7 +141,7 @@ taskForm.addEventListener('submit', async e => {
   const description = document.getElementById('taskDescription').value.trim();
   if (!description) return;
   try {
-    const res = await fetch('/tasks/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) });
+    const res = await fetch('/tasks/', { method: 'POST', credentials: 'include', headers: csrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ description }) });
     if (res.status === 401) { handleAuthFailure(); return; }
     if (!res.ok) throw new Error(await readError(res));
     closeModal(); await refreshBoard();

@@ -1,20 +1,35 @@
-const token = localStorage.getItem('access_token');
-
-if (!token) {
-  window.location.href = '/login.html';
+// CSRF protection for state-changing requests.
+// The csrf_token cookie must be readable by JavaScript (not HttpOnly).
+function getCsrfToken() {
+  return document.cookie
+    .split('; ')
+    .find(row => row.startsWith('csrf_token='))
+    ?.split('=')[1];
 }
 
-function authHeaders(extra = {}) {
-  return { 'Authorization': `Bearer ${token}`, ...extra };
+function csrfHeaders(extra = {}) {
+  const token = getCsrfToken();
+  return {
+    ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
+    ...extra
+  };
 }
 
+// Authentication is cookie-based. Never read, store, or send access/refresh tokens from JavaScript.
 function handleAuthFailure() {
-  localStorage.removeItem('access_token');
   window.location.href = '/login.html';
 }
 
-document.getElementById('logoutBtn').addEventListener('click', () => {
-  localStorage.removeItem('access_token');
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  try {
+    await fetch('/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: csrfHeaders()
+    });
+  } catch (err) {
+    console.error('Logout request failed:', err);
+  }
   window.location.href = '/login.html';
 });
 
@@ -43,7 +58,7 @@ if (!id || !/^\d+$/.test(id)) {
 async function loadAgent() {
   try {
     const res = await fetch(`/agents/${encodeURIComponent(id)}`, {
-      headers: authHeaders()
+      credentials: 'include'
     });
 
     if (res.status === 401) {
@@ -80,7 +95,8 @@ deleteBtn.addEventListener('click', async () => {
   try {
     const res = await fetch(`/agents/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: authHeaders()
+      credentials: 'include',
+      headers: csrfHeaders()
     });
 
     if (res.status === 401) {
