@@ -5,7 +5,6 @@ from schemas import UserRegister, UserLogin
 from repositry import auth
 from database import get_session
 from authentication.dependencies import get_current_user, verify_csrf
-import secrets
 
 router = APIRouter(
     prefix="/auth", 
