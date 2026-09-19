@@ -36,6 +36,7 @@ document.getElementById('dashboardBtn').addEventListener('click', () => {
   window.location.href = '/';
 });
 document.getElementById('refreshBtn').addEventListener('click', loadSessions);
+document.getElementById('logoutAllBtn').addEventListener('click', logoutAllSessions);
 
 const sessionList = document.getElementById('sessionList');
 const statusLine = document.getElementById('statusLine');
@@ -102,6 +103,34 @@ function formatRelativeTime(value) {
 
   const years = Math.floor(months / 12);
   return `created ${years} year${years === 1 ? '' : 's'} ago`;
+}
+
+async function logoutAllSessions() {
+  if (!window.confirm('Are you sure you want to log out of all sessions?')) return;
+
+  try {
+    const res = await fetch('/auth/logout-all', {
+      method: 'POST',
+      credentials: 'include',
+      headers: csrfHeaders()
+    });
+
+    if (res.status === 401) {
+      handleAuthFailure();
+      return;
+    }
+
+    if (!res.ok) {
+      throw new Error(`Server responded ${res.status}`);
+    }
+
+    window.location.href = '/login.html';
+
+  } catch (err) {
+    console.error('Logout all sessions error:', err);
+    statusLine.classList.add('error');
+    statusLine.textContent = `Could not log out all sessions: ${err.message}`;
+  }
 }
 
 async function loadSessions() {

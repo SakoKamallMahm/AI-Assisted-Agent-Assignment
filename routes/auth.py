@@ -46,12 +46,7 @@ def revoke_session(session_id: int, current_user: dict = Depends(get_current_use
                    _: None = Depends(verify_csrf)):
     return auth.revoke_session(session_id, current_user, session)
 
-# Next endpoint to work on:
-# @router.post("/logout-all")
-# def logout_all_sessions(current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
-#     tokens = session.exec(select(RefreshToken).where(RefreshToken.user_id == current_user["id"])).all()
-#     for t in tokens:
-#         t.revoked = True
-#         session.add(t)
-#     session.commit()
-#     return {"detail": "Logged out of all sessions"}
+@router.post("/logout-all")
+def logout_all_sessions(current_user: dict = Depends(get_current_user), session: Session = Depends(get_session),
+                        _:None = Depends(verify_csrf)):
+    return auth.logout_all_sessions(current_user, session)
