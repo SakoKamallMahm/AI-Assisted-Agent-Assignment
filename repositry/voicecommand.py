@@ -3,7 +3,6 @@ from faster_whisper import WhisperModel
 from pydantic import ValidationError
 from sqlmodel import Session, select
 import shutil, os, logging
-from database import engine
 from models import Agent, Task, AgentStatus, TaskStatus, AgentRole
 from schemas import Intent
 from repositry import extraction
@@ -94,7 +93,7 @@ async def extract(transcript):
     logger.info("Intent extracted: role=%s description=%s", intent.agent_role, intent.description)
     return intent
     
-async def voice_command(file: UploadFile):
+async def voice_command(file: UploadFile, session: Session):
     # 1. Ensure the folder exists
     temp_path = verify_dir(file)
 
@@ -110,7 +109,7 @@ async def voice_command(file: UploadFile):
 
         # 5. Assign the agent and create the task
         try:
-            return await dispatcher(intent, transcript)
+            return await dispatcher(intent, transcript, session)
         except Exception as e:
             logger.error(f"Database error creating task: {e}")
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to save task")
@@ -123,29 +122,28 @@ async def voice_command(file: UploadFile):
             except OSError as e:
                 logger.warning(f"Failed to delete temp file {temp_path}: {e}")
 
-async def dispatcher(intent: Intent, transcript: str):
-    with Session(engine) as session:
-        agent = session.exec(select(Agent).where(Agent.role == intent.agent_role)).first()
-        task = Task(description=intent.description, agent_id=agent.id if agent else None)
-        if agent:
-            agent.status = AgentStatus.BUSY
-            task.status = TaskStatus.IN_PROGRESS
-            session.add(agent)
-        session.add(task)
-        session.commit()
-        if agent:
-            session.refresh(agent)
-        session.refresh(task)
-        if agent:
-            agent_id = agent.id
-            task_id = task.id
-            if agent_id is None or task_id is None:
-                logger.warning("Agent or task id missing; skipping worker dispatch")
+async def dispatcher(intent: Intent, transcript: str, session: Session):
+    agent = session.exec(select(Agent).where(Agent.role == intent.agent_role)).first()
+    task = Task(description=intent.description, agent_id=agent.id if agent else None)
+    if agent:
+        agent.status = AgentStatus.BUSY
+        task.status = TaskStatus.IN_PROGRESS
+        session.add(agent)
+    session.add(task)
+    session.commit()
+    if agent:
+        session.refresh(agent)
+    session.refresh(task)
+    if agent:
+        agent_id = agent.id
+        task_id = task.id
+        if agent_id is None or task_id is None:
+            logger.warning("Agent or task id missing; skipping worker dispatch")
+        else:
+            worker = AGENT_WORKERS.get(intent.agent_role)
+            if worker:
+                logger.info("Selected worker %s for role %s", worker.__name__, intent.agent_role)
+                asyncio.create_task(worker(task.description, agent_id, task_id))
             else:
-                worker = AGENT_WORKERS.get(intent.agent_role)
-                if worker:
-                    logger.info("Selected worker %s for role %s", worker.__name__, intent.agent_role)
-                    asyncio.create_task(worker(task.description, agent_id, task_id))
-                else:
-                    logger.info(f"No worker configured for agent role: {intent.agent_role}")
-        return {"transcript": transcript, "intent": intent.model_dump(), "task_created": task}
+                logger.info(f"No worker configured for agent role: {intent.agent_role}")
+    return {"transcript": transcript, "intent": intent.model_dump(), "task_created": task}
