@@ -1,5 +1,6 @@
 # authentication/refresh_tokens.py
 from fastapi import Request
+from sqlalchemy.exc import SQLAlchemyError
 import secrets
 from datetime import datetime, timedelta, timezone
 from sqlmodel import Session, select
@@ -19,10 +20,13 @@ def create_refresh_token(session: Session, user_id: int, request: Request, famil
         user_agent=request.headers.get("user-agent", "unknown"),
         ip_address=request.client.host if request.client else "unknown",
     )
-    session.add(record)
-    session.commit()
+    try:
+        session.add(record)
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        raise
     return raw_token
-
 
 def rotate_refresh_token(session: Session, old_token: str, request: Request) -> tuple[str, int]:
     """Validates an incoming refresh token, revokes it, and issues a new one in the same family.
@@ -39,10 +43,14 @@ def rotate_refresh_token(session: Session, old_token: str, request: Request) -> 
         family_tokens = session.exec(
             select(RefreshToken).where(RefreshToken.family_id == record.family_id)
         ).all()
-        for t in family_tokens:
-            t.revoked = True
-            session.add(t)
-        session.commit()
+        try:
+            for t in family_tokens:
+                t.revoked = True
+                session.add(t)
+            session.commit()
+        except SQLAlchemyError:
+            session.rollback()
+            raise
         raise ValueError("Refresh token reuse detected — all sessions from this login revoked")
 
     if record.expires_at < datetime.now(timezone.utc):
@@ -50,9 +58,12 @@ def rotate_refresh_token(session: Session, old_token: str, request: Request) -> 
 
     # Valid — rotate: revoke this one, issue a new one in the same family
     record.revoked = True
-    session.add(record)
-    session.commit()
-
+    try:
+        session.add(record)
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        raise
     new_token = create_refresh_token(session, record.user_id, request=request, family_id=record.family_id)
     return new_token, record.user_id
 

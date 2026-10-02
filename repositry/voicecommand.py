@@ -2,6 +2,7 @@ from fastapi import UploadFile, HTTPException, status
 from faster_whisper import WhisperModel
 from pydantic import ValidationError
 from sqlmodel import Session, select
+from sqlalchemy.exc import SQLAlchemyError
 import shutil, os, logging
 from models import Agent, Task, AgentStatus, TaskStatus, AgentRole
 from schemas import Intent
@@ -129,8 +130,12 @@ async def dispatcher(intent: Intent, transcript: str, session: Session):
         agent.status = AgentStatus.BUSY
         task.status = TaskStatus.IN_PROGRESS
         session.add(agent)
-    session.add(task)
-    session.commit()
+    try:
+        session.add(task)
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        raise
     if agent:
         session.refresh(agent)
     session.refresh(task)
@@ -143,7 +148,7 @@ async def dispatcher(intent: Intent, transcript: str, session: Session):
             worker = AGENT_WORKERS.get(intent.agent_role)
             if worker:
                 logger.info("Selected worker %s for role %s", worker.__name__, intent.agent_role)
-                asyncio.create_task(worker(task.description, agent_id, task_id))
+                asyncio.create_task(worker(task.description, agent_id, task_id, session))
             else:
                 logger.info(f"No worker configured for agent role: {intent.agent_role}")
     return {"transcript": transcript, "intent": intent.model_dump(), "task_created": task}

@@ -1,5 +1,6 @@
 from fastapi import HTTPException, Request, Response, Depends, status
 from sqlmodel import Session, select
+from sqlalchemy.exc import SQLAlchemyError
 from models import User, RefreshToken
 from database import get_session
 from schemas import UserRegister, UserLogin
@@ -23,11 +24,14 @@ def register(user_in: UserRegister, session: Session):
     existing = session.exec(select(User).where(User.username == user_in.username)).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
-
     user = User(username=user_in.username, hashed_password=hash_password(user_in.password))
-    session.add(user)
-    session.commit()
-    session.refresh(user)
+    try:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+    except SQLAlchemyError:
+        session.rollback()
+        raise
     return {"id": user.id, "username": user.username}  # never return hashed_password
 
 def login(credentials: UserLogin, session: Session, request: Request, response: Response):
@@ -71,8 +75,6 @@ def login(credentials: UserLogin, session: Session, request: Request, response: 
     
     # NOTE: Added HttpOnly cookies
     return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
         "token_type": "bearer",
     }
     
@@ -93,8 +95,6 @@ def refresh(body: dict, request: Request, session: Session = Depends(get_session
     new_access_token = create_access_token(user_id=user.id, username=user.username)
 
     return {
-        "access_token": new_access_token,
-        "refresh_token": new_refresh_token,
         "token_type": "bearer",
     }
     
@@ -103,13 +103,14 @@ def logout(request: Request, response: Response,session: Session = Depends(get_s
     print("Logout refresh token:", refresh_token)
     if refresh_token:
         record = session.exec(select(RefreshToken).where(RefreshToken.token == refresh_token)).first()
-        print("Logout record:", record.id if record else None)
         if record:
-            print("Before revoke:", record.revoked)
             record.revoked = True
-            session.add(record)
-            session.commit()
-            print("After revoke:", record.revoked)
+            try:
+                session.add(record)
+                session.commit()
+            except SQLAlchemyError:
+                session.rollback()
+                raise
     response.delete_cookie("access_token")
     response.delete_cookie("refresh_token")
     response.delete_cookie("csrf_token")
@@ -120,8 +121,7 @@ def list_sessions(current_user: dict = Depends(get_current_user), session: Sessi
         select(RefreshToken).where(
             RefreshToken.user_id == current_user["id"],
             RefreshToken.revoked == False,
-        )
-    ).all()
+        )).all()
     return [
         {"id": t.id, "user_agent": t.user_agent, "ip_address": t.ip_address, "created_at": t.created_at}
         for t in tokens
@@ -132,14 +132,22 @@ def revoke_session(session_id: int, current_user: dict = Depends(get_current_use
     if not record or record.user_id != current_user["id"]:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     record.revoked = True
-    session.add(record)
-    session.commit()
+    try:
+        session.add(record)
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        raise
     return {"detail": "Session revoked"}
 
 def logout_all_sessions(current_user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
     tokens = session.exec(select(RefreshToken).where(RefreshToken.user_id == current_user["id"])).all()
-    for t in tokens:
-        t.revoked = True
-        session.add(t)
-    session.commit()
+    try:
+        for t in tokens:
+            t.revoked = True
+            session.add(t)
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        raise
     return {"detail": "Logged out of all sessions"}

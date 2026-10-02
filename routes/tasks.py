@@ -15,9 +15,10 @@ router = APIRouter(
 
 # Manually create tasks through docs
 @router.post("/", tags=['Tasks'], response_model=TaskRead)
-async def create_task(task: TaskCreate, current_user: dict = Depends(get_current_user), _: None = Depends(verify_csrf)):
+async def create_task(task: TaskCreate, current_user: dict = Depends(get_current_user), _: None = Depends(verify_csrf),
+                      session: Session = Depends(get_session)):
     logger.info(f"Task manually created by user:")
-    return await tasks.create(task)
+    return await tasks.create(task, session)
 
 # Retrieve all tasks
 @router.get("/", tags=['Tasks'])
