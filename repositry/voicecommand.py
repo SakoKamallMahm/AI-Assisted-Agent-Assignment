@@ -103,7 +103,7 @@ async def voice_command(file: UploadFile, session: Session):
 
     try:
         # 3. Transcribe
-        transcript = transcribe(file, temp_path)
+        transcript = await asyncio.to_thread(transcribe, file, temp_path)
 
         # 4. Extract intent
         intent = await extract(transcript)
