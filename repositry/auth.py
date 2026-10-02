@@ -8,9 +8,10 @@ from authentication.hashing import hash_password, verify_password
 from authentication.jwt_handler import create_access_token
 from authentication.refresh_tokens import create_refresh_token, rotate_refresh_token
 from authentication.dependencies import get_current_user
-import redis.asyncio as redis, secrets
+from redis_client import r
+import secrets
 
-r = redis.Redis(host="localhost", port=6379, decode_responses=True)
+
 
 # NOTE: This adds Rate Limiting to a user logging in too many times
 async def check_rate_limit(key: str, max_attempts: int, window_seconds: int):
