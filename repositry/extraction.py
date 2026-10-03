@@ -1,6 +1,7 @@
 import asyncio
 import json, os, logging, re
 from dotenv import load_dotenv
+from config import settings
 from groq import APIConnectionError, APITimeoutError, Groq, RateLimitError
 from tenacity import (
     retry,
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # AI integration
 load_dotenv()
-groq_client = Groq(api_key=os.environ["GROQ_API_KEY"])
+groq_client = Groq(api_key=settings.groq_api_key)
 GROQ_CONCURRENCY_LIMIT = 2
 groq_semaphore = asyncio.Semaphore(GROQ_CONCURRENCY_LIMIT)
 

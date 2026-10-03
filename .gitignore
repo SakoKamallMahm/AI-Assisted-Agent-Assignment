@@ -4,4 +4,7 @@ venv
 TempVoice
 .hintrc
 .env
+.env.development
+.env.production
+.vscode
 temp_VoiceTest.wav

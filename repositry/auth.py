@@ -3,6 +3,7 @@ from sqlmodel import Session, select
 from sqlalchemy.exc import SQLAlchemyError
 from models import User, RefreshToken
 from database import get_session
+from config import settings
 from schemas import UserRegister, UserLogin
 from authentication.hashing import hash_password, verify_password
 from authentication.jwt_handler import create_access_token
@@ -53,7 +54,7 @@ def login(credentials: UserLogin, session: Session, request: Request, response: 
         key="access_token",
         value=access_token,
         httponly=True,       # JavaScript cannot read this — the whole point
-        secure=False,         # only sent over HTTPS — set False only for local http:// testing
+        secure=settings.cookie_secure,         # only sent over HTTPS — set False only for local http:// testing
         samesite="lax",      # blocks the cookie being sent on most cross-site requests — your main CSRF defense
         max_age=60 * 60,      # match your access token's actual expiry, in seconds
     )

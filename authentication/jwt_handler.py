@@ -4,12 +4,13 @@ import jwt
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from pathlib import Path
+from config import settings
 
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
 # NOTE: To properly generate a random string as JWT_SECRET use : python -c "import secrets; print(secrets.token_hex(32))"
 
-SECRET_KEY = os.environ["JWT_SECRET"]  # add a long random string to your .env
+SECRET_KEY = settings.jwt_secret  # add a long random string to your .env
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 1
 
