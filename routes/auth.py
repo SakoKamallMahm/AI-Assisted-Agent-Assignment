@@ -17,13 +17,13 @@ def register_user(user_in: UserRegister, session: Session = Depends(get_session)
 
 @router.post("/login")
 async def login_user(credentials: UserLogin, request: Request, response: Response, session: Session = Depends(get_session)):
-    await auth.check_rate_limit(f"login_attempts:{credentials.username}", max_attempts=7, window_seconds=300)
+    await auth.check_rate_limit(f"login_attempts:{credentials.username}", max_attempts=7, window_seconds=300, request=request)
     return auth.login(credentials, session, request, response)  # no tokens in the body anymore — they're in cookies now
 
 @router.post("/refresh")
 async def refresh(body: dict, request: Request, session: Session = Depends(get_session), _: None = Depends(verify_csrf)):
     client_ip = request.client.host if request.client else "unknown"
-    await auth.check_rate_limit(f"refresh_attempts:{client_ip}", max_attempts=20, window_seconds=60)
+    await auth.check_rate_limit(f"refresh_attempts:{client_ip}", max_attempts=20, window_seconds=60, request=request)
     return auth.refresh(body, request, session)
     
 # NOTE: Right now your "logout" is purely client-side — it just deletes the token from localStorage

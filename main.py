@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from routes import index, agents, tasks, voicecommand, auth
 from database import engine, migrate_schema
+from config import settings
 import logging
 
 logging.basicConfig(
@@ -11,6 +12,15 @@ logging.basicConfig(
     # NOTE Show INFO, WARNING, ERROR, and CRITICAL. Hide DEBUG.
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     # NOTE controls how each log line looks.
+)
+
+logger = logging.getLogger(__name__)
+
+# main.py, right after importing settings
+logger.info(
+    "app_starting environment=%s is_production=%s",
+    settings.environment,
+    settings.is_production,
 )
 
 app = FastAPI()

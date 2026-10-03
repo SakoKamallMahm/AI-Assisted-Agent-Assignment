@@ -3,6 +3,7 @@ from fastapi import Request
 from sqlalchemy.exc import SQLAlchemyError
 import secrets
 from datetime import datetime, timedelta, timezone
+from logging_config import logger
 from sqlmodel import Session, select
 from models import RefreshToken
 
@@ -40,6 +41,7 @@ def rotate_refresh_token(session: Session, old_token: str, request: Request) -> 
     if record.revoked:
         # This token was already used once before — reuse detected.
         # Revoke the ENTIRE family: every token descended from this login.
+        logger.warning("refresh_reuse_detected", family_id=record.family_id, user_id=record.user_id)
         family_tokens = session.exec(
             select(RefreshToken).where(RefreshToken.family_id == record.family_id)
         ).all()

@@ -5,6 +5,7 @@ from models import User, RefreshToken
 from database import get_session
 from config import settings
 from schemas import UserRegister, UserLogin
+from logging_config import logger
 from authentication.hashing import hash_password, verify_password
 from authentication.jwt_handler import create_access_token
 from authentication.refresh_tokens import create_refresh_token, rotate_refresh_token
@@ -15,11 +16,12 @@ import secrets
 
 
 # NOTE: This adds Rate Limiting to a user logging in too many times
-async def check_rate_limit(key: str, max_attempts: int, window_seconds: int):
+async def check_rate_limit(key: str, max_attempts: int, window_seconds: int, request: Request):
     current = await r.incr(key)
     if current == 1:
         await r.expire(key, window_seconds)
     if current > max_attempts:
+        logger.warning("rate_limit_hit", endpoint="/auth/refresh", ip=request.client.host if request.client else None, attempts=current)
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many attempts, try again later")
 
 def register(user_in: UserRegister, session: Session):
@@ -37,6 +39,12 @@ def register(user_in: UserRegister, session: Session):
     return {"id": user.id, "username": user.username}  # never return hashed_password
 
 def login(credentials: UserLogin, session: Session, request: Request, response: Response):
+    logger.info(
+        "login_attempt",
+        username=credentials.username,
+        success=False,
+        ip=request.client.host if request.client else None,
+    )
     user = session.exec(select(User).where(User.username == credentials.username)).first()
 
     # Deliberately vague error either way — don't reveal whether the username exists
